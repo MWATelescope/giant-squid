@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 # The Python package (mwa-giant-squid): lint, test, build wheels. See docs/PYTHON_BINDINGS.md.
-# Publishing to PyPI is not done here.
+# Publishing to PyPI is done by releases.yaml.
 
 on:
   push:
