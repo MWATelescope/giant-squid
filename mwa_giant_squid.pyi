@@ -1728,12 +1728,15 @@ class JobsFilter:
         obs_ids: Only the jobs for these Obs IDs.
         job_types: Only the jobs of these types.
         job_states: Only the jobs in these states.
+        limit: Get at most this many jobs (at least 1): the first ones that
+            match, in the order of `sort_by`. `None` gets every job that
+            matches.
 
     Raises:
         ObsIdError: An Obs ID is not valid.
         ParseErrorZeroJobId: A Job ID is 0.
         MwaAsvoApiErrorInvalidParameter: `days` is outside the limits of the
-            API.
+            API, or `limit` is below 1.
         TypeError: `date_from` or `date_to` has no time zone.
     """
     @property
@@ -1792,6 +1795,14 @@ class JobsFilter:
         """
     @job_states.setter
     def job_states(self, value: typing.Sequence[JobState]) -> None: ...
+    @property
+    def limit(self) -> builtins.int | None:
+        r"""
+        The most jobs to get (at least 1), or `None` for every job that
+        matches.
+        """
+    @limit.setter
+    def limit(self, value: builtins.int | None) -> None: ...
     def __new__(
         cls,
         *,
@@ -1803,6 +1814,7 @@ class JobsFilter:
         obs_ids: typing.Sequence[builtins.int | ObsId] | None = None,
         job_types: typing.Sequence[JobType] | None = None,
         job_states: typing.Sequence[JobState] | None = None,
+        limit: builtins.int | None = None,
     ) -> JobsFilter: ...
     def validate(self) -> None:
         r"""

@@ -820,6 +820,141 @@ fn a_long_job_listing_is_fetched_page_by_page() {
     );
 }
 
+/// Mock the two pages of a 150-job listing (as in
+/// `a_long_job_listing_is_fetched_page_by_page`) and give the mocks of the
+/// first and of the second page.
+fn mock_two_pages(env: &TestEnv) -> (httpmock::Mock<'_>, httpmock::Mock<'_>) {
+    let page = |from: i64, count: i64| -> Vec<serde_json::Value> {
+        (from..from + count)
+            .map(|id| {
+                job_detail(
+                    id,
+                    TEST_OBS_ID,
+                    if id % 2 == 1 { "completed" } else { "queued" },
+                    1,
+                )
+            })
+            .collect()
+    };
+    let first = env.server.mock(|when, then| {
+        when.method(POST)
+            .path("/api/v2/jobs/list")
+            .json_body_includes(r#"{ "offset": 0 }"#);
+        then.status(200)
+            .header("content-type", "application/json")
+            .json_body(json!({ "jobs": page(1, 100), "total_count": 150 }));
+    });
+    let second = env.server.mock(|when, then| {
+        when.method(POST)
+            .path("/api/v2/jobs/list")
+            .json_body_includes(r#"{ "offset": 100 }"#);
+        then.status(200)
+            .header("content-type", "application/json")
+            .json_body(json!({ "jobs": page(101, 50), "total_count": 150 }));
+    });
+    (first, second)
+}
+
+/// A `limit` that the first page satisfies: no second page is requested, and
+/// the first `limit` jobs are returned, in the server's order.
+#[test]
+fn a_limit_within_the_first_page_stops_the_paging() {
+    let env = TestEnv::with_session();
+    let (first, second) = mock_two_pages(&env);
+    let client = MwaAsvoClient::new(client_config(&env)).expect("client should be created");
+
+    let jobs = client
+        .get_jobs(&JobsFilter {
+            limit: Some(crate::test_config::nonzero(5)),
+            ..JobsFilter::default()
+        })
+        .expect("get_jobs should succeed");
+
+    assert_eq!(first.calls(), 1);
+    assert_eq!(second.calls(), 0, "the limit was reached on the first page");
+    let ids: Vec<_> = jobs.0.iter().map(crate::MwaAsvoJob::job_id).collect();
+    let expected: Vec<_> = (1..=5).map(crate::test_config::job_id).collect();
+    assert_eq!(ids, expected);
+}
+
+/// A `limit` beyond the first page needs the second page, and is cut there.
+#[test]
+fn a_limit_beyond_the_first_page_is_cut_on_the_next() {
+    let env = TestEnv::with_session();
+    let (first, second) = mock_two_pages(&env);
+    let client = MwaAsvoClient::new(client_config(&env)).expect("client should be created");
+
+    let jobs = client
+        .get_jobs(&JobsFilter {
+            limit: Some(crate::test_config::nonzero(120)),
+            ..JobsFilter::default()
+        })
+        .expect("get_jobs should succeed");
+
+    assert_eq!(first.calls(), 1);
+    assert_eq!(second.calls(), 1);
+    assert_eq!(jobs.0.len(), 120);
+}
+
+/// A `limit` larger than the number of jobs gets all of them.
+#[test]
+fn a_limit_above_the_job_count_gets_every_job() {
+    let env = TestEnv::with_session();
+    mock_two_pages(&env);
+    let client = MwaAsvoClient::new(client_config(&env)).expect("client should be created");
+
+    let jobs = client
+        .get_jobs(&JobsFilter {
+            limit: Some(crate::test_config::nonzero(1000)),
+            ..JobsFilter::default()
+        })
+        .expect("get_jobs should succeed");
+
+    assert_eq!(jobs.0.len(), 150);
+}
+
+/// The `limit` counts the jobs that match every filter, including the lists
+/// that the client applies itself (two states are not sent to the server).
+#[test]
+fn a_limit_counts_only_the_jobs_that_match_the_filter() {
+    let env = TestEnv::with_session();
+    let (first, second) = mock_two_pages(&env);
+    let client = MwaAsvoClient::new(client_config(&env)).expect("client should be created");
+
+    let jobs = client
+        .get_jobs(&JobsFilter {
+            // Only the odd Job IDs are completed.
+            job_states: vec![JobState::Completed, JobState::Error],
+            limit: Some(crate::test_config::nonzero(3)),
+            ..JobsFilter::default()
+        })
+        .expect("get_jobs should succeed");
+
+    assert_eq!(first.calls(), 1);
+    assert_eq!(second.calls(), 0);
+    let ids: Vec<_> = jobs.0.iter().map(crate::MwaAsvoJob::job_id).collect();
+    let expected: Vec<_> = [1, 3, 5]
+        .into_iter()
+        .map(crate::test_config::job_id)
+        .collect();
+    assert_eq!(ids, expected);
+}
+
+/// The `limit` of the Python API is checked by the library: below 1 is an error.
+#[test]
+fn a_limit_below_one_is_refused() {
+    for value in [0, -1] {
+        let err = crate::mwa_asvo::api::validate::jobs_limit(value)
+            .expect_err("a limit below 1 is invalid");
+        assert!(
+            matches!(err, MwaAsvoApiError::InvalidParameter { name: "limit", .. }),
+            "got {err:?}"
+        );
+    }
+    let one = crate::mwa_asvo::api::validate::jobs_limit(1).expect("1 is a valid limit");
+    assert_eq!(one.get(), 1);
+}
+
 #[test]
 fn an_errored_job_carries_the_servers_error_text() {
     let env = TestEnv::with_session();

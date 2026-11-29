@@ -1232,6 +1232,25 @@ fn list_filters_parse() {
     }
 }
 
+/// `list --limit` is not set by default (every job), and takes 1 or more.
+#[test]
+fn list_limit_is_optional_and_at_least_one() {
+    match parse(&["giant-squid", "list"]) {
+        Args::List { limit, .. } => assert_eq!(limit, None),
+        other => panic!("expected List, got {other:?}"),
+    }
+    match parse(&["giant-squid", "list", "--limit", "5"]) {
+        Args::List { limit, .. } => assert_eq!(limit.map(std::num::NonZeroU64::get), Some(5)),
+        other => panic!("expected List, got {other:?}"),
+    }
+    for bad in ["0", "-1", "x"] {
+        assert!(
+            Args::try_parse_from(["giant-squid", "list", "--limit", bad]).is_err(),
+            "--limit {bad} should be refused"
+        );
+    }
+}
+
 /// Without `--days`, the CLI uses the schema's default for the days of a job
 /// listing, and the help shows it. It does not ask for the full history.
 #[test]

@@ -49,7 +49,7 @@ use jiff::Timestamp;
 use crate::mwa_asvo::api::openapi::{MWA_ASVO_API_VERSION, OPENAPI_VERSION};
 use crate::mwa_asvo::{JobState, JobType, SortBy};
 use params::{
-    fields_long_help, list_days_default, parse_days, parse_field, parse_utc_time,
+    fields_long_help, list_days_default, parse_days, parse_field, parse_jobs_limit, parse_utc_time,
     ConversionJobArgs, DownloadJobArgs, ImagingFromJobArgs, ImagingJobArgs, SubmitDownloadArgs,
     VoltageJobArgs,
 };
@@ -269,6 +269,11 @@ pub enum Args {
         /// The column to sort the jobs by.
         #[arg(long, value_parser = SchemaEnumParser::<SortBy>::new())]
         sort_by: Option<SortBy>,
+
+        /// Show at most this many jobs (at least 1): the first ones, in the
+        /// order of --sort-by. The default is every job that matches.
+        #[arg(long, value_parser = parse_jobs_limit)]
+        limit: Option<NonZeroU64>,
 
         /// Add a column to the table for each of these job fields (comma
         /// separated).

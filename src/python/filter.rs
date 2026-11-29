@@ -40,12 +40,15 @@ use crate::mwa_asvo::JobsFilter;
 ///     obs_ids: Only the jobs for these Obs IDs.
 ///     job_types: Only the jobs of these types.
 ///     job_states: Only the jobs in these states.
+///     limit: Get at most this many jobs (at least 1): the first ones that
+///         match, in the order of `sort_by`. `None` gets every job that
+///         matches.
 ///
 /// Raises:
 ///     ObsIdError: An Obs ID is not valid.
 ///     ParseErrorZeroJobId: A Job ID is 0.
 ///     MwaAsvoApiErrorInvalidParameter: `days` is outside the limits of the
-///         API.
+///         API, or `limit` is below 1.
 ///     TypeError: `date_from` or `date_to` has no time zone.
 #[cfg_attr(feature = "python-stubgen", pyo3_stub_gen::derive::gen_stub_pyclass)]
 #[pyclass(name = "JobsFilter", module = "mwa_giant_squid")]
@@ -57,6 +60,15 @@ impl PyJobsFilter {
     fn check_days(&mut self, py: Python<'_>, days: Option<i64>) -> PyResult<()> {
         self.0.days = days
             .map(validate::days)
+            .transpose()
+            .map_err(|e| api_error(py, e))?;
+        Ok(())
+    }
+
+    /// Set `limit`, checked by the library's [`validate::jobs_limit`].
+    fn check_limit(&mut self, py: Python<'_>, limit: Option<i64>) -> PyResult<()> {
+        self.0.limit = limit
+            .map(validate::jobs_limit)
             .transpose()
             .map_err(|e| api_error(py, e))?;
         Ok(())
@@ -77,6 +89,7 @@ impl PyJobsFilter {
         obs_ids=None,
         job_types=None,
         job_states=None,
+        limit=None,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn new(
@@ -89,6 +102,7 @@ impl PyJobsFilter {
         obs_ids: Option<Vec<ObsIdArg>>,
         job_types: Option<Vec<PyJobType>>,
         job_states: Option<Vec<PyJobState>>,
+        limit: Option<i64>,
     ) -> PyResult<Self> {
         let mut filter = Self::default();
         filter.check_days(py, days)?;
@@ -99,6 +113,7 @@ impl PyJobsFilter {
         filter.set_obs_ids(obs_ids.unwrap_or_default());
         filter.set_job_types(job_types.unwrap_or_default());
         filter.set_job_states(job_states.unwrap_or_default());
+        filter.check_limit(py, limit)?;
         Ok(filter)
     }
 
@@ -200,6 +215,18 @@ impl PyJobsFilter {
         self.0.job_states = job_states.into_iter().map(Into::into).collect();
     }
 
+    /// The most jobs to get (at least 1), or `None` for every job that
+    /// matches.
+    #[getter]
+    fn limit(&self) -> Option<u64> {
+        self.0.limit.map(std::num::NonZeroU64::get)
+    }
+
+    #[setter]
+    fn set_limit(&mut self, limit: Option<i64>) -> PyResult<()> {
+        Python::attach(|py| self.check_limit(py, limit))
+    }
+
     /// Check the filter before any request. `MwaAsvoClient.get_jobs` does this.
     ///
     /// Raises:
@@ -250,6 +277,9 @@ impl PyJobsFilter {
                 "job_states={}",
                 list(f.job_states.iter().map(ToString::to_string).collect())
             ));
+        }
+        if let Some(limit) = f.limit {
+            parts.push(format!("limit={limit}"));
         }
         format!("JobsFilter({})", parts.join(", "))
     }

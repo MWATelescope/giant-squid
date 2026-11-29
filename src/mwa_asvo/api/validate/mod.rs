@@ -136,6 +136,10 @@ const NO_LIMITS: &str = "any value";
 /// schema v1.12 the minimum was an `exclusiveMinimum` of 1, which the API
 /// developer has fixed.)
 pub const DAYS: Bounds = Bounds::between(1.0, 30.0);
+/// `limit` of [`crate::JobsFilter`]: the most jobs to get. The schema has no
+/// such field (its `limit` is the size of a page), so this is the client's:
+/// at least 1, with no upper limit.
+pub const JOBS_LIMIT: Bounds = Bounds::at_least(1.0);
 /// `abs_threshold`: the absolute cleaning threshold (Jy).
 pub const ABS_THRESHOLD: Bounds = Bounds::between(0.0, 10.0);
 /// `auto_mask`: the WSClean -auto-mask value.
@@ -370,6 +374,17 @@ pub fn days(value: i64) -> Result<NonZeroU64, MwaAsvoApiError> {
     DAYS.check("days", value as f64)?;
     // DAYS' lower limit is 1, so a value that passed is positive.
     Ok(NonZeroU64::new(value.unsigned_abs()).expect("DAYS excludes zero"))
+}
+
+/// A `limit` value for [`crate::JobsFilter`], checked against [`JOBS_LIMIT`].
+///
+/// # Errors
+///
+/// [`MwaAsvoApiError::InvalidParameter`] if `value` is below 1.
+pub fn jobs_limit(value: i64) -> Result<NonZeroU64, MwaAsvoApiError> {
+    JOBS_LIMIT.check("limit", value as f64)?;
+    // JOBS_LIMIT's lower limit is 1, so a value that passed is positive.
+    Ok(NonZeroU64::new(value.unsigned_abs()).expect("JOBS_LIMIT excludes zero"))
 }
 
 /// A `days` value of the schema's type, checked against the upper limit of

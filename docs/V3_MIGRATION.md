@@ -382,7 +382,8 @@ The filter options have the API's names. The 2.x names still work:
 
 New options: `--date-from` and `--date-to` (a date such as `2026-09-01`,
 which is midnight UTC, or a time such as `2026-09-01T12:00:00Z`) and
-`--sort-by` (`id`, `created` or `completed`). `--days` takes 1 to 30, the
+`--sort-by` (`id`, `created` or `completed`), and `--limit` (the most jobs to
+show, at least 1: the first ones, in the order of `--sort-by`). `--days` takes 1 to 30, the
 limits of the MWA ASVO API; other values are refused before any request.
 `--days` cannot be used with `--date-from` or `--date-to`. When no job
 matches, the MWA ASVO's `JOB_NOT_FOUND` reply is an empty list.

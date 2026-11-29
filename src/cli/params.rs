@@ -120,6 +120,12 @@ pub fn parse_days(s: &str) -> Result<NonZeroU64, String> {
     parse_positive_bounds(validate::DAYS, s)
 }
 
+/// The clap value parser of `list --limit`: an integer of at least 1
+/// ([`validate::JOBS_LIMIT`]).
+pub fn parse_jobs_limit(s: &str) -> Result<NonZeroU64, String> {
+    parse_positive_bounds(validate::JOBS_LIMIT, s)
+}
+
 /// Parse `s` as an integer within `bounds`, whose lower limit is 1, as the
 /// schema's type.
 ///

@@ -858,9 +858,14 @@ impl MwaAsvoClient {
                 // A job that cannot be used (see `MwaAsvoJob::try_from`) is
                 // skipped, so that one bad job does not hide the others.
                 match MwaAsvoJob::try_from(detail) {
-                    Ok(job) => all_jobs.push(job),
+                    Ok(job) if filter.matches(&job) => all_jobs.push(job),
+                    Ok(_) => {}
                     Err(e) => warn!("Skipping a job: {e}"),
                 }
+            }
+            if filter.limit_reached(all_jobs.len()) {
+                all_jobs.truncate(filter.limit_as_usize());
+                break;
             }
 
             offset += page_len;
@@ -870,12 +875,7 @@ impl MwaAsvoClient {
             }
         }
 
-        Ok(MwaAsvoJobVec(all_jobs).filter(
-            &filter.job_ids,
-            &filter.obs_ids,
-            &filter.job_types,
-            &filter.job_states,
-        ))
+        Ok(MwaAsvoJobVec(all_jobs))
     }
 
     /// [`Self::get_jobs`] for [`Self::wait_for_jobs`]: a transient error
@@ -1223,6 +1223,13 @@ pub struct JobsFilter {
     /// more states, the request has no `job_state`. The client always keeps
     /// only the jobs in these states of the list that the server sends.
     pub job_states: Vec<JobState>,
+    /// The most jobs to get. `None` gets every job that matches.
+    ///
+    /// `JobsByUserRequest` has no such field (its `limit` is the size of a
+    /// page): the client stops asking for pages once it has `limit` jobs
+    /// that match all of the filters, and keeps the first `limit` of them,
+    /// in the order that the server sends them.
+    pub limit: Option<NonZeroU64>,
 }
 
 impl JobsFilter {
@@ -1251,6 +1258,27 @@ impl JobsFilter {
             }
         }
         Ok(())
+    }
+
+    /// Whether `job` passes the lists of this filter (Job IDs, Obs IDs,
+    /// types and states).
+    fn matches(&self, job: &MwaAsvoJob) -> bool {
+        (self.job_ids.is_empty() || self.job_ids.contains(&job.job_id()))
+            && (self.obs_ids.is_empty() || self.obs_ids.contains(&job.obs_id()))
+            && (self.job_types.is_empty() || self.job_types.contains(&job.job_type))
+            && (self.job_states.is_empty() || self.job_states.contains(&job.job_state))
+    }
+
+    /// Whether `count` jobs that match are at least `limit`.
+    fn limit_reached(&self, count: usize) -> bool {
+        self.limit.is_some_and(|_| count >= self.limit_as_usize())
+    }
+
+    /// `limit` as a count, `usize::MAX` for no limit.
+    fn limit_as_usize(&self) -> usize {
+        self.limit.map_or(usize::MAX, |l| {
+            usize::try_from(l.get()).unwrap_or(usize::MAX)
+        })
     }
 }
 

@@ -16,6 +16,7 @@ FILTER_DAYS = 7
 FROM_DATE = datetime.datetime(2026, 9, 1, tzinfo=datetime.timezone.utc)
 TO_DATE = datetime.datetime(2026, 9, 8, tzinfo=datetime.timezone.utc)
 TOO_MANY_DAYS = 31
+LIMIT = 5
 
 
 def test_an_empty_filter_does_not_filter() -> None:
@@ -30,6 +31,7 @@ def test_an_empty_filter_does_not_filter() -> None:
     assert filter.obs_ids == []
     assert filter.job_types == []
     assert filter.job_states == []
+    assert filter.limit is None
     assert repr(filter) == "JobsFilter()"
 
 
@@ -94,6 +96,26 @@ def test_days_outside_the_limits_are_refused_when_they_are_set(days: int) -> Non
     filter = gs.JobsFilter()
     with pytest.raises(gs.MwaAsvoApiErrorInvalidParameter, match="days"):
         filter.days = days
+
+
+def test_a_limit_comes_back_and_is_in_the_repr() -> None:
+    """`limit` is the most jobs to get, and it can be set and cleared."""
+    filter = gs.JobsFilter(limit=LIMIT)
+
+    assert filter.limit == LIMIT
+    assert f"limit={LIMIT}" in repr(filter)
+    filter.limit = None
+    assert filter.limit is None
+
+
+@pytest.mark.parametrize("limit", [0, -1])
+def test_a_limit_below_one_is_refused(limit: int) -> None:
+    """The check is the library's `validate::jobs_limit`."""
+    with pytest.raises(gs.MwaAsvoApiErrorInvalidParameter, match="limit"):
+        gs.JobsFilter(limit=limit)
+    filter = gs.JobsFilter()
+    with pytest.raises(gs.MwaAsvoApiErrorInvalidParameter, match="limit"):
+        filter.limit = limit
 
 
 def test_a_job_id_of_zero_is_refused() -> None:

@@ -123,7 +123,8 @@ To use a different MWA ASVO server (for example, to test a new feature), give it
 ## List jobs
 
 `get_jobs` gets your jobs, as `giant-squid list` does. It takes a `JobsFilter`, which has lists of Job IDs, Obs IDs,
-job types and job states, `days` or `date_from` and `date_to`, and `sort_by`. The server does what it can (one
+job types and job states, `days` or `date_from` and `date_to`, `sort_by`, and `limit` (the most jobs to get: the
+first ones that match, in the order of `sort_by`; `None` gets them all). The server does what it can (one
 state, one type, the days or the dates, the sort order), and the module
 filters the rest. Every filter that is `None` does not filter, except `days` and `sort_by`: with `days=None` you
 get the jobs from the MWA ASVO's default window (the schema's default for `days`, which is also the most `days`
@@ -132,12 +133,15 @@ can be), not your full history. The jobs are selected by `days` or by `date_from
 than that is not returned, so `download_job` and `MwaAsvoJobVec.all_ready` cannot find it either.
 
 ```python
-from mwa_giant_squid import JobsFilter, JobState, JobType
+from mwa_giant_squid import JobsFilter, JobState, JobType, SortBy
 
 # The jobs of the past 7 days (days: 1 to 30) that are completed.
 jobs = client.get_jobs(JobsFilter(days=7, job_states=[JobState.Completed]))
 for job in jobs:
     print(job.job_id, job.obs_id, job.job_type, job.job_state, job.created)
+
+# The 10 newest jobs.
+jobs = client.get_jobs(JobsFilter(sort_by=SortBy.Id, limit=10))
 
 # Several Obs IDs, job types and job states.
 jobs = client.get_jobs(
@@ -152,7 +156,7 @@ jobs = client.get_jobs(
 `get_jobs()` with no filter gets the jobs of the default window. `job_ids` and `obs_ids` cannot be given together:
 that raises `MwaAsvoApiErrorInvalidParameter`, as `JobsFilter.validate()` does. Each value of a `JobsFilter` is checked
 when you set it, as the Rust type is: an Obs ID that is not valid raises `ObsIdError`, a Job ID of 0 raises
-`ParseErrorZeroJobId`, and `days` outside 1 to 30 raises `MwaAsvoApiErrorInvalidParameter`.
+`ParseErrorZeroJobId`, and `days` outside 1 to 30 or `limit` below 1 raises `MwaAsvoApiErrorInvalidParameter`.
 
 `get_job(job_id)` gets one job, of any age: the job list has only the jobs of its window. A Job ID that the MWA ASVO
 does not have raises `MwaAsvoErrorNoMwaAsvoJob`.

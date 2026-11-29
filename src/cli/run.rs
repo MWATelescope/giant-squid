@@ -853,6 +853,7 @@ fn run(args: Args) -> anyhow::Result<()> {
             date_from,
             date_to,
             sort_by,
+            limit,
             fields,
         } => {
             init_logger(verbosity, json);
@@ -867,6 +868,7 @@ fn run(args: Args) -> anyhow::Result<()> {
                 obs_ids,
                 job_types,
                 job_states,
+                limit,
             };
             // Before connecting, so that a bad filter does not log in.
             filter.validate()?;
