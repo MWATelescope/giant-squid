@@ -18,6 +18,11 @@ env:
   CARGO_TERM_COLOR: always
   # No MWA ASVO credentials here on purpose: every test runs against a local mock server (see docs/TESTING.md).
 
+# Cancel the run in progress for this ref when a new push arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     name: Lint, types and stubs

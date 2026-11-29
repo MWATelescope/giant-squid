@@ -17,6 +17,11 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# Cancel the run in progress for this ref when a new push arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Rust format, clippy and docs
