@@ -73,6 +73,8 @@ strip = true
 [tool.uv]
 # Rebuild the module when the Rust code changes.
 cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "**/*.rs" }]
+# delay updates to dependencies for N days (from upload of the package) to protect against supply chain attacks.
+exclude-newer = "3 days"
 
 [tool.pytest.ini_options]
 testpaths = ["tests/python"]
