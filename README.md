@@ -1164,6 +1164,9 @@ For a complete program that reads its settings from the environment, see
 MWA_ASVO_API_KEY=<your key> cargo run --no-default-features --example list_jobs
 ```
 
+The `examples` directory has stand-alone scripts, each for Rust (`.rs`) and Python (`.py`) with the same steps. Set the constants at the top of each before you run it: `list_jobs`,
+`submit_download`, `submit_preprocess`, `submit_image`, `submit_image_from_job` and `download`.
+
 The full API is on [docs.rs](https://docs.rs/mwa_giant_squid).
 
 ---
