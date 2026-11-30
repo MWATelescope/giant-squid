@@ -6,7 +6,7 @@
 The Rust twin is `submit_image.rs`.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/submit_image.py
+python examples/submit_image.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set

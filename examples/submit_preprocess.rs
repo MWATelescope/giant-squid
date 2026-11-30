@@ -6,7 +6,7 @@
 //! The Python twin is `submit_preprocess.py`.
 //!
 //! ```text
-//! MWA_ASVO_API_KEY=<your key> cargo run --example submit_preprocess
+//! cargo run --example submit_preprocess
 //! ```
 //!
 //! Set `MWA_ASVO_API_KEY` in the environment (the key is a secret, so it is not a constant). Set

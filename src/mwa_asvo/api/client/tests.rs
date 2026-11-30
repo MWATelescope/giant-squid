@@ -1814,9 +1814,11 @@ fn a_recorded_jobs_product_becomes_a_file_list() {
 // This is `#[ignore]`d: CI never runs it, and it is the only test in the
 // suite that talks to a real server. Run it by hand when the API changes:
 //
+// `MWA_ASVO_API_KEY` must already be set in the environment. Do not type it in the command: the shell history
+// would save it.
+//
 // ```text
 // HOME=$(mktemp -d) \
-// MWA_ASVO_API_KEY=<your key> \
 // MWA_ASVO_RECORD_TARGET=https://test-asvo.mwatelescope.org \
 //   cargo test --lib record_login_and_get_jobs -- --ignored --nocapture
 // ```

@@ -7,7 +7,7 @@
 //! The Python twin is `submit_image.py`.
 //!
 //! ```text
-//! MWA_ASVO_API_KEY=<your key> cargo run --example submit_image
+//! cargo run --example submit_image
 //! ```
 //!
 //! Set `MWA_ASVO_API_KEY` in the environment (the key is a secret, so it is not a constant). Set

@@ -5,7 +5,7 @@
 """Download the files of a ready MWA ASVO job with the mwa_giant_squid module. The Rust twin is `download.rs`.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/download.py
+python examples/download.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set

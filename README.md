@@ -105,8 +105,14 @@ suit users for a few reasons:
 environment variable before running any commands:
 
 ```bash
-export MWA_ASVO_API_KEY="your-api-key-here"
+read -rs -p "MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY
 ```
+
+(This is bash. In zsh: `read -rs "?MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY`.)
+
+Do not type the key into a command, for example `export MWA_ASVO_API_KEY=...` or
+`MWA_ASVO_API_KEY=... giant-squid list`: the shell saves the command, with the key in it, in its history file.
+`read -s` does not echo the key, and does not put it in the history.
 
 To obtain your API key:
 
@@ -114,8 +120,9 @@ To obtain your API key:
 2. Navigate to your profile/account settings
 3. Copy your API key
 
-It is recommended to add the `export` line to your shell profile (e.g. `~/.bashrc` or
-`~/.bash_profile`) so it is set automatically in every session.
+To set it in every session, put `export MWA_ASVO_API_KEY="<your key>"` in a file that only you can read
+(`chmod 600`), and `source` that file from your shell profile (e.g. `~/.bashrc`). Edit the file with an editor: do
+not create it with `echo`, which puts the key in the history. Do not commit the file.
 
 ### Session caching
 
@@ -1157,11 +1164,11 @@ API features that are not live yet), give its URL as the host, for example
 `MwaAsvoClientConfig::new("https://test-asvo.mwatelescope.org", api_key)`.
 With `token_cache_path = None`, the session is kept in memory only.
 
-For a complete program that reads its settings from the environment, see
-[`examples/list_jobs.rs`](examples/list_jobs.rs):
+For a complete program that reads its settings from the environment (set `MWA_ASVO_API_KEY` first, see
+[Authentication](#authentication)), see [`examples/list_jobs.rs`](examples/list_jobs.rs):
 
 ```bash
-MWA_ASVO_API_KEY=<your key> cargo run --no-default-features --example list_jobs
+cargo run --no-default-features --example list_jobs
 ```
 
 The `examples` directory has stand-alone scripts, each for Rust (`.rs`) and Python (`.py`) with the same steps. Set the constants at the top of each before you run it: `list_jobs`,

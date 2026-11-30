@@ -9,9 +9,11 @@
 //! (The one test of this file's own helper, `a_server_error_code_is_recognised`,
 //! needs no server and is not ignored.) Run them by hand:
 //!
+//! `MWA_ASVO_API_KEY` must already be set in the environment. Do not type it in the command: the shell history
+//! would save it.
+//!
 //! ```text
 //! MWA_ASVO_E2E_TARGET=https://test-asvo.mwatelescope.org \
-//! MWA_ASVO_API_KEY=<your key> \
 //!   cargo test --test live -- --ignored --nocapture
 //! ```
 //!

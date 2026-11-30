@@ -9,7 +9,7 @@ The program submits a conversion job, waits until it is ready, then submits an i
 images as its output.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/submit_image_from_job.py
+python examples/submit_image_from_job.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set

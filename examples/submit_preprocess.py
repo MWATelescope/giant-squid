@@ -5,7 +5,7 @@
 """Submit a preprocessing job (a conversion job) for one observation with the mwa_giant_squid module. The Rust twin is `submit_preprocess.rs`.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/submit_preprocess.py
+python examples/submit_preprocess.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set

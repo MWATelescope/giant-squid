@@ -6,7 +6,7 @@
 //! is `download.py`.
 //!
 //! ```text
-//! MWA_ASVO_API_KEY=<your key> cargo run --example download
+//! cargo run --example download
 //! ```
 //!
 //! Set `MWA_ASVO_API_KEY` in the environment (the key is a secret, so it is not a constant). Set

@@ -5,7 +5,7 @@
 """List your MWA ASVO jobs with the mwa_giant_squid module. The Rust twin is `list_jobs.rs`.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/list_jobs.py
+python examples/list_jobs.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set

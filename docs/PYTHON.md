@@ -39,7 +39,7 @@ uv run giant-squid --version
 ## The giant-squid command
 
 ```bash
-export MWA_ASVO_API_KEY="your-api-key-here"
+read -rs -p "MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY  # not saved in the shell history
 giant-squid list
 giant-squid submit-download 1065880128
 giant-squid wait 12345

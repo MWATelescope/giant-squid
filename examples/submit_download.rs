@@ -6,7 +6,7 @@
 //! The Python twin is `submit_download.py`.
 //!
 //! ```text
-//! MWA_ASVO_API_KEY=<your key> cargo run --example submit_download
+//! cargo run --example submit_download
 //! ```
 //!
 //! Set `MWA_ASVO_API_KEY` in the environment (the key is a secret, so it is not a constant). Set

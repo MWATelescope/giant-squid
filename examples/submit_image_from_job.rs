@@ -9,7 +9,7 @@
 //! FITS images as its output.
 //!
 //! ```text
-//! MWA_ASVO_API_KEY=<your key> cargo run --example submit_image_from_job
+//! cargo run --example submit_image_from_job
 //! ```
 //!
 //! Set `MWA_ASVO_API_KEY` in the environment (the key is a secret, so it is not a constant). Set

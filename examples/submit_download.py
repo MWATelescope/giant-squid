@@ -5,7 +5,7 @@
 """Submit a download job (visibility, metadata, voltage or beamformer) for one observation with the mwa_giant_squid module. The Rust twin is `submit_download.rs`.
 
 ```text
-MWA_ASVO_API_KEY=<your key> python examples/submit_download.py
+python examples/submit_download.py
 ```
 
 Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set
