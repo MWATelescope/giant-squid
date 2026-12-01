@@ -34,13 +34,14 @@ const JOB_BODIES: [&str; 4] = [DOWNLOAD, CONVERSION, IMAGING, IMAGE_FROM_JOB];
 const OBS_ID_BODIES: [&str; 3] = [DOWNLOAD, CONVERSION, IMAGING];
 
 /// The limits of the fields both imaging request bodies have.
-const SHARED_LIMITS: [(&str, Bounds); 12] = [
+const SHARED_LIMITS: [(&str, Bounds); 13] = [
     ("abs_threshold", ABS_THRESHOLD),
     ("auto_mask", AUTO_MASK),
     ("auto_threshold", AUTO_THRESHOLD),
     ("channels_out", CHANNELS_OUT),
     ("clean_iterations", CLEAN_ITERATIONS),
     ("mgain", MGAIN),
+    ("multiscale_gain", MULTISCALE_GAIN),
     ("nmiter", NMITER),
     ("pixel_scale", PIXEL_SCALE),
     ("robust", ROBUST),

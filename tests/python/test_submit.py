@@ -761,6 +761,30 @@ def test_values_at_the_limits_are_accepted_and_sent(
     assert body["auto_mask"] == 512
 
 
+# The limits of ``multiscale_gain`` (new in MWA ASVO API 2.9.0) in the schema, and its default.
+MULTISCALE_GAIN_MIN = 0.1
+MULTISCALE_GAIN_MAX = 0.5
+MULTISCALE_GAIN_DEFAULT = 0.15
+
+
+@pytest.mark.parametrize(("job", "first", "path"), IMAGING_JOBS)
+def test_multiscale_gain_has_the_schema_default_and_limits(
+    client: gs.MwaAsvoClient, httpserver: HTTPServer, job: Callable[..., Any], first: int, path: str
+) -> None:
+    """``multiscale_gain`` defaults to the schema's value, is sent at each end of its range, and is refused outside it."""
+    assert job(first).multiscale_gain == MULTISCALE_GAIN_DEFAULT
+
+    for value in (MULTISCALE_GAIN_MIN, MULTISCALE_GAIN_MAX):
+        httpserver.clear()
+        submitted(httpserver, path)
+        submit(client, job(first, multiscale_gain=value))
+        assert body_sent_to(httpserver, path)["multiscale_gain"] == value
+
+    for value in (MULTISCALE_GAIN_MIN / 2, MULTISCALE_GAIN_MAX * 2):
+        with pytest.raises(gs.MwaAsvoApiErrorInvalidParameter, match="multiscale_gain"):
+            submit(client, job(first, multiscale_gain=value))
+
+
 # Conversion arguments that are outside the schema's limits: (keyword arguments, the name the error must give).
 CONVERSION_OUT_OF_RANGE = [
     ({"avg_freq_res": 1281.0}, "avg_freq_res"),

@@ -10,7 +10,7 @@
 /// The version of the OpenAPI specification that the MWA ASVO API's document is written in.
 pub const OPENAPI_VERSION: &str = "3.1.0";
 /// The version of the MWA ASVO API that this file was generated from.
-pub const MWA_ASVO_API_VERSION: &str = "2.8.3";
+pub const MWA_ASVO_API_VERSION: &str = "2.9.0";
 
 /// The command-line help text (the schema's `x-cmd-help`) of the field `<field>` of the
 /// request body `<type>`, as a string literal: `cmd_help_text!(imaging_job_params, uv_min)`.
@@ -60,6 +60,7 @@ macro_rules! cmd_help_text {
     (image_from_job_params, join_polarizations) => { "Join polarisations for cleaning" };
     (image_from_job_params, mgain) => { "WSClean -mgain value" };
     (image_from_job_params, multiscale) => { "Enable WSClean multiscale cleaning" };
+    (image_from_job_params, multiscale_gain) => { "WSClean -multiscale-gain value" };
     (image_from_job_params, nmiter) => { "WSClean -nmiter value (max major cleaning iterations)" };
     (image_from_job_params, output_mode) => { "The output mode / product to request. Required" };
     (image_from_job_params, pixel_scale) => { "Pixel scale (arcsec/pixel). Leave unset to let the server calculate it" };
@@ -91,6 +92,7 @@ macro_rules! cmd_help_text {
     (imaging_job_params, join_polarizations) => { "Join polarisations for cleaning" };
     (imaging_job_params, mgain) => { "WSClean -mgain value" };
     (imaging_job_params, multiscale) => { "Enable WSClean multiscale cleaning" };
+    (imaging_job_params, multiscale_gain) => { "WSClean -multiscale-gain value" };
     (imaging_job_params, nmiter) => { "WSClean -nmiter value (max major cleaning iterations)" };
     (imaging_job_params, no_apply_amps) => { "Whether to skip applying amplitude calibration solutions" };
     (imaging_job_params, no_cable_delay) => { "Whether to skip applying cable delay corrections. Takes true, false or null" };
@@ -205,6 +207,8 @@ pub mod cmd_help {
         pub const MGAIN: &str = cmd_help_text!(image_from_job_params, mgain);
         /// The help text of `multiscale`.
         pub const MULTISCALE: &str = cmd_help_text!(image_from_job_params, multiscale);
+        /// The help text of `multiscale_gain`.
+        pub const MULTISCALE_GAIN: &str = cmd_help_text!(image_from_job_params, multiscale_gain);
         /// The help text of `nmiter`.
         pub const NMITER: &str = cmd_help_text!(image_from_job_params, nmiter);
         /// The help text of `output_mode`.
@@ -270,6 +274,8 @@ pub mod cmd_help {
         pub const MGAIN: &str = cmd_help_text!(imaging_job_params, mgain);
         /// The help text of `multiscale`.
         pub const MULTISCALE: &str = cmd_help_text!(imaging_job_params, multiscale);
+        /// The help text of `multiscale_gain`.
+        pub const MULTISCALE_GAIN: &str = cmd_help_text!(imaging_job_params, multiscale_gain);
         /// The help text of `nmiter`.
         pub const NMITER: &str = cmd_help_text!(imaging_job_params, nmiter);
         /// The help text of `no_apply_amps`.
@@ -903,7 +909,7 @@ pub struct ImageFromJobParams {
     #[serde(default = "defaults::default_bool::<true>")]
     pub apply_primary_beam: bool,
     ///Noise threshold (sigma) above which a clean mask is automatically made.
-    #[serde(default = "defaults::default_u64::<i64, 3>")]
+    #[serde(default = "defaults::default_u64::<i64, 7>")]
     pub auto_mask: i64,
     ///Automated stopping criteria based on residual noise level (sigma). Highly recommended.
     #[serde(default = "defaults::image_from_job_params_auto_threshold")]
@@ -933,10 +939,13 @@ pub struct ImageFromJobParams {
     #[serde(default = "defaults::image_from_job_params_mgain")]
     pub mgain: f64,
     ///Enables multi-scale cleaning to better model extended sources.
-    #[serde(default)]
+    #[serde(default = "defaults::default_bool::<true>")]
     pub multiscale: bool,
+    ///Controls the fraction of a component subtracted during each minor iteration within a single scale
+    #[serde(default = "defaults::image_from_job_params_multiscale_gain")]
+    pub multiscale_gain: f64,
     ///Maximum number of major iterations (re-gridding loops).
-    #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 10>")]
+    #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 2>")]
     pub nmiter: ::std::num::NonZeroU64,
     ///(fits | all_fits | all_files) fits downloads the model, image, residual and ... images. all fits downloads all products produced by WSClean. all files downloads both the converted measurement sets and all the fits artifacts produced by WSClean
     pub output_mode: ImageOutputMode,
@@ -1140,7 +1149,7 @@ pub struct ImagingJobParams {
     #[serde(default = "defaults::default_bool::<true>")]
     pub apply_primary_beam: bool,
     ///Noise threshold (sigma) above which a clean mask is automatically made.
-    #[serde(default = "defaults::default_u64::<i64, 3>")]
+    #[serde(default = "defaults::default_u64::<i64, 7>")]
     pub auto_mask: i64,
     ///Automated stopping criteria based on residual noise level (sigma). Highly recommended.
     #[serde(default = "defaults::imaging_job_params_auto_threshold")]
@@ -1188,10 +1197,13 @@ pub struct ImagingJobParams {
     #[serde(default = "defaults::imaging_job_params_mgain")]
     pub mgain: f64,
     ///Enables multi-scale cleaning to better model extended sources.
-    #[serde(default)]
+    #[serde(default = "defaults::default_bool::<true>")]
     pub multiscale: bool,
+    ///Controls the fraction of a component subtracted during each minor iteration within a single scale
+    #[serde(default = "defaults::imaging_job_params_multiscale_gain")]
+    pub multiscale_gain: f64,
     ///Maximum number of major iterations (re-gridding loops).
-    #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 10>")]
+    #[serde(default = "defaults::default_nzu64::<::std::num::NonZeroU64, 2>")]
     pub nmiter: ::std::num::NonZeroU64,
     ///Whether to skip applying amplitude calibration solutions
     #[serde(default)]
@@ -4460,6 +4472,7 @@ pub mod builder {
         join_polarizations: ::std::result::Result<bool, ::std::string::String>,
         mgain: ::std::result::Result<f64, ::std::string::String>,
         multiscale: ::std::result::Result<bool, ::std::string::String>,
+        multiscale_gain: ::std::result::Result<f64, ::std::string::String>,
         nmiter: ::std::result::Result<::std::num::NonZeroU64, ::std::string::String>,
         output_mode: ::std::result::Result<
             super::ImageOutputMode,
@@ -4493,7 +4506,7 @@ pub mod builder {
                     super::defaults::image_from_job_params_allow_resubmit(),
                 ),
                 apply_primary_beam: Ok(super::defaults::default_bool::<true>()),
-                auto_mask: Ok(super::defaults::default_u64::<i64, 3>()),
+                auto_mask: Ok(super::defaults::default_u64::<i64, 7>()),
                 auto_threshold: Ok(
                     super::defaults::image_from_job_params_auto_threshold(),
                 ),
@@ -4509,9 +4522,12 @@ pub mod builder {
                 join_channels: Ok(super::defaults::default_bool::<true>()),
                 join_polarizations: Ok(Default::default()),
                 mgain: Ok(super::defaults::image_from_job_params_mgain()),
-                multiscale: Ok(Default::default()),
+                multiscale: Ok(super::defaults::default_bool::<true>()),
+                multiscale_gain: Ok(
+                    super::defaults::image_from_job_params_multiscale_gain(),
+                ),
                 nmiter: Ok(
-                    super::defaults::default_nzu64::<::std::num::NonZeroU64, 10>(),
+                    super::defaults::default_nzu64::<::std::num::NonZeroU64, 2>(),
                 ),
                 output_mode: Err("no value supplied for output_mode".to_string()),
                 pixel_scale: Ok(Default::default()),
@@ -4696,6 +4712,18 @@ pub mod builder {
                 });
             self
         }
+        pub fn multiscale_gain<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<f64>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.multiscale_gain = value
+                .try_into()
+                .map_err(|e| {
+                    format!("error converting supplied value for multiscale_gain: {e}")
+                });
+            self
+        }
         pub fn nmiter<T>(mut self, value: T) -> Self
         where
             T: ::std::convert::TryInto<::std::num::NonZeroU64>,
@@ -4829,6 +4857,7 @@ pub mod builder {
                 join_polarizations: value.join_polarizations?,
                 mgain: value.mgain?,
                 multiscale: value.multiscale?,
+                multiscale_gain: value.multiscale_gain?,
                 nmiter: value.nmiter?,
                 output_mode: value.output_mode?,
                 pixel_scale: value.pixel_scale?,
@@ -4859,6 +4888,7 @@ pub mod builder {
                 join_polarizations: Ok(value.join_polarizations),
                 mgain: Ok(value.mgain),
                 multiscale: Ok(value.multiscale),
+                multiscale_gain: Ok(value.multiscale_gain),
                 nmiter: Ok(value.nmiter),
                 output_mode: Ok(value.output_mode),
                 pixel_scale: Ok(value.pixel_scale),
@@ -4928,6 +4958,7 @@ pub mod builder {
         join_polarizations: ::std::result::Result<bool, ::std::string::String>,
         mgain: ::std::result::Result<f64, ::std::string::String>,
         multiscale: ::std::result::Result<bool, ::std::string::String>,
+        multiscale_gain: ::std::result::Result<f64, ::std::string::String>,
         nmiter: ::std::result::Result<::std::num::NonZeroU64, ::std::string::String>,
         no_apply_amps: ::std::result::Result<bool, ::std::string::String>,
         no_cable_delay: ::std::result::Result<
@@ -4980,7 +5011,7 @@ pub mod builder {
                 allow_resubmit: Ok(super::defaults::imaging_job_params_allow_resubmit()),
                 apply_di_cal: Ok(super::defaults::default_bool::<true>()),
                 apply_primary_beam: Ok(super::defaults::default_bool::<true>()),
-                auto_mask: Ok(super::defaults::default_u64::<i64, 3>()),
+                auto_mask: Ok(super::defaults::default_u64::<i64, 7>()),
                 auto_threshold: Ok(super::defaults::imaging_job_params_auto_threshold()),
                 avg_freq_res: Ok(super::defaults::imaging_job_params_avg_freq_res()),
                 avg_time_res: Ok(super::defaults::imaging_job_params_avg_time_res()),
@@ -5002,9 +5033,12 @@ pub mod builder {
                 join_channels: Ok(super::defaults::default_bool::<true>()),
                 join_polarizations: Ok(Default::default()),
                 mgain: Ok(super::defaults::imaging_job_params_mgain()),
-                multiscale: Ok(Default::default()),
+                multiscale: Ok(super::defaults::default_bool::<true>()),
+                multiscale_gain: Ok(
+                    super::defaults::imaging_job_params_multiscale_gain(),
+                ),
                 nmiter: Ok(
-                    super::defaults::default_nzu64::<::std::num::NonZeroU64, 10>(),
+                    super::defaults::default_nzu64::<::std::num::NonZeroU64, 2>(),
                 ),
                 no_apply_amps: Ok(Default::default()),
                 no_cable_delay: Ok(super::defaults::imaging_job_params_no_cable_delay()),
@@ -5284,6 +5318,18 @@ pub mod builder {
                 });
             self
         }
+        pub fn multiscale_gain<T>(mut self, value: T) -> Self
+        where
+            T: ::std::convert::TryInto<f64>,
+            T::Error: ::std::fmt::Display,
+        {
+            self.multiscale_gain = value
+                .try_into()
+                .map_err(|e| {
+                    format!("error converting supplied value for multiscale_gain: {e}")
+                });
+            self
+        }
         pub fn nmiter<T>(mut self, value: T) -> Self
         where
             T: ::std::convert::TryInto<::std::num::NonZeroU64>,
@@ -5506,6 +5552,7 @@ pub mod builder {
                 join_polarizations: value.join_polarizations?,
                 mgain: value.mgain?,
                 multiscale: value.multiscale?,
+                multiscale_gain: value.multiscale_gain?,
                 nmiter: value.nmiter?,
                 no_apply_amps: value.no_apply_amps?,
                 no_cable_delay: value.no_cable_delay?,
@@ -5550,6 +5597,7 @@ pub mod builder {
                 join_polarizations: Ok(value.join_polarizations),
                 mgain: Ok(value.mgain),
                 multiscale: Ok(value.multiscale),
+                multiscale_gain: Ok(value.multiscale_gain),
                 nmiter: Ok(value.nmiter),
                 no_apply_amps: Ok(value.no_apply_amps),
                 no_cable_delay: Ok(value.no_cable_delay),
@@ -11480,7 +11528,7 @@ pub mod defaults {
         ::std::option::Option::Some(false)
     }
     pub(super) fn image_from_job_params_auto_threshold() -> f64 {
-        0.5_f64
+        5_f64
     }
     pub(super) fn image_from_job_params_delivery() -> super::DeliveryDestination {
         super::DeliveryDestination::Acacia
@@ -11489,16 +11537,19 @@ pub mod defaults {
         super::DeliveryFormat::Tar
     }
     pub(super) fn image_from_job_params_mgain() -> f64 {
-        0.8_f64
+        0.85_f64
+    }
+    pub(super) fn image_from_job_params_multiscale_gain() -> f64 {
+        0.15_f64
     }
     pub(super) fn image_from_job_params_polarization() -> super::Polarization {
         super::Polarization::I
     }
     pub(super) fn image_from_job_params_robust() -> f64 {
-        -0.5_f64
+        0_f64
     }
     pub(super) fn image_from_job_params_uv_min() -> f64 {
-        75.0_f64
+        100.0_f64
     }
     pub(super) fn image_from_job_params_weighting() -> super::ImageWeighting {
         super::ImageWeighting::Briggs
@@ -11510,7 +11561,7 @@ pub mod defaults {
         ::std::option::Option::Some(false)
     }
     pub(super) fn imaging_job_params_auto_threshold() -> f64 {
-        0.5_f64
+        5_f64
     }
     pub(super) fn imaging_job_params_avg_freq_res() -> ::std::option::Option<f64> {
         ::std::option::Option::Some(40.0_f64)
@@ -11531,7 +11582,10 @@ pub mod defaults {
         ::std::option::Option::Some(80.0_f64)
     }
     pub(super) fn imaging_job_params_mgain() -> f64 {
-        0.8_f64
+        0.85_f64
+    }
+    pub(super) fn imaging_job_params_multiscale_gain() -> f64 {
+        0.15_f64
     }
     pub(super) fn imaging_job_params_no_cable_delay() -> ::std::option::Option<bool> {
         ::std::option::Option::Some(false)
@@ -11557,10 +11611,10 @@ pub mod defaults {
         super::Polarization::I
     }
     pub(super) fn imaging_job_params_robust() -> f64 {
-        -0.5_f64
+        0_f64
     }
     pub(super) fn imaging_job_params_uv_min() -> f64 {
-        75.0_f64
+        100.0_f64
     }
     pub(super) fn imaging_job_params_weighting() -> super::ImageWeighting {
         super::ImageWeighting::Briggs

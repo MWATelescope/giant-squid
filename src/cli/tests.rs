@@ -2288,6 +2288,7 @@ fn a_threshold_takes_null_and_a_bad_value_is_refused() {
 /// `--no-apply-amps`, `--join-polarizations` and `--multiscale` are booleans
 /// of the schema that cannot be `null`: each takes `true` or `false` (the bare
 /// flag is `true`), shows the schema default in `--help`, and refuses `null`.
+/// `--multiscale` is the only one of them that is `true` by default.
 #[test]
 fn the_amps_polarization_and_multiscale_switches_take_true_or_false() {
     use clap::CommandFactory;
@@ -2317,12 +2318,12 @@ fn the_amps_polarization_and_multiscale_switches_take_true_or_false() {
     assert_eq!(conv(&["--no-apply-amps"])["no_apply_amps"], true, "bare");
     assert_eq!(conv(&["--no-apply-amps=true"])["no_apply_amps"], true);
     assert_eq!(conv(&["--no-apply-amps=false"])["no_apply_amps"], false);
-    for (flag, field) in [
-        ("--no-apply-amps", "no_apply_amps"),
-        ("--join-polarizations", "join_polarizations"),
-        ("--multiscale", "multiscale"),
+    for (flag, field, default) in [
+        ("--no-apply-amps", "no_apply_amps", false),
+        ("--join-polarizations", "join_polarizations", false),
+        ("--multiscale", "multiscale", true),
     ] {
-        assert_eq!(image(&[])[field], false, "{field} default");
+        assert_eq!(image(&[])[field], default, "{field} default");
         assert_eq!(image(&[flag])[field], true, "{field} bare");
         assert_eq!(image(&[&format!("{flag}=true")])[field], true);
         assert_eq!(image(&[&format!("{flag}=false")])[field], false);
@@ -2340,9 +2341,9 @@ fn the_amps_polarization_and_multiscale_switches_take_true_or_false() {
     }
 
     // The same two WSClean switches of `submit-image-from-job`.
-    for (flag, field) in [
-        ("--join-polarizations", "join_polarizations"),
-        ("--multiscale", "multiscale"),
+    for (flag, field, default) in [
+        ("--join-polarizations", "join_polarizations", false),
+        ("--multiscale", "multiscale", true),
     ] {
         let body = |extra: &[&str]| {
             let mut argv = vec![
@@ -2356,27 +2357,27 @@ fn the_amps_polarization_and_multiscale_switches_take_true_or_false() {
             argv.extend_from_slice(extra);
             json_of(&image_from_job_args(&argv).to_params())
         };
-        assert_eq!(body(&[])[field], false, "{field} default");
+        assert_eq!(body(&[])[field], default, "{field} default");
         assert_eq!(body(&[flag])[field], true, "{field} bare");
         assert_eq!(body(&[&format!("{flag}=false")])[field], false);
     }
 
     // `--help` shows the schema default.
     let cli = Args::command();
-    for (command, flag) in [
-        ("submit-conv", "no_apply_amps"),
-        ("submit-image", "no_apply_amps"),
-        ("submit-image", "join_polarizations"),
-        ("submit-image", "multiscale"),
-        ("submit-image-from-job", "join_polarizations"),
-        ("submit-image-from-job", "multiscale"),
+    for (command, flag, default) in [
+        ("submit-conv", "no_apply_amps", "false"),
+        ("submit-image", "no_apply_amps", "false"),
+        ("submit-image", "join_polarizations", "false"),
+        ("submit-image", "multiscale", "true"),
+        ("submit-image-from-job", "join_polarizations", "false"),
+        ("submit-image-from-job", "multiscale", "true"),
     ] {
         let arg = cli
             .find_subcommand(command)
             .and_then(|c| c.get_arguments().find(|a| a.get_id() == flag))
             .unwrap_or_else(|| panic!("{command} has no {flag}"));
         let defaults: Vec<_> = arg.get_default_values().iter().collect();
-        assert_eq!(defaults, ["false"], "{command} {flag}");
+        assert_eq!(defaults, [default], "{command} {flag}");
     }
 }
 
@@ -2901,4 +2902,75 @@ fn the_help_of_a_limited_option_shows_its_range() {
     assert!(help("submit-download", "from_channel").ends_with(" [range: 0 to 255]"));
     assert!(help("submit-image", "channels_out").ends_with(" [range: at least 1]"));
     assert!(help("submit-volt", "duration").ends_with(" [range: 0 to 7200]"));
+}
+
+/// `--multiscale-gain` (new in API 2.9.0) of both imaging commands: it has
+/// the schema default, goes into the request body, and is refused outside
+/// the schema's limits.
+#[test]
+fn multiscale_gain_is_a_wsclean_option_of_both_imaging_commands() {
+    let image = |extra: &[&str]| {
+        let mut argv = vec!["giant-squid", "submit-image", "--output-mode", "fits"];
+        argv.extend_from_slice(extra);
+        argv.push(TEST_OBS_ID);
+        argv.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+    };
+    let from_job = |extra: &[&str]| {
+        let mut argv = vec![
+            "giant-squid",
+            "submit-image-from-job",
+            "--output-mode",
+            "fits",
+            "--source-job-id",
+            TEST_JOB_ID,
+        ];
+        argv.extend_from_slice(extra);
+        argv.iter().map(|s| s.to_string()).collect::<Vec<_>>()
+    };
+    let image_body = |extra: &[&str]| {
+        let argv = image(extra);
+        let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+        json_of(
+            &image_args(&argv)
+                .0
+                .to_params(crate::test_config::test_obs_id()),
+        )
+    };
+    let from_job_body = |extra: &[&str]| {
+        let argv = from_job(extra);
+        let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+        json_of(&image_from_job_args(&argv).to_params())
+    };
+
+    assert_eq!(
+        image_body(&[])["multiscale_gain"],
+        imaging_defaults().multiscale_gain
+    );
+    assert_eq!(
+        from_job_body(&[])["multiscale_gain"],
+        image_from_job_defaults().multiscale_gain
+    );
+    assert_eq!(
+        image_body(&["--multiscale-gain", "0.3"])["multiscale_gain"],
+        0.3
+    );
+    assert_eq!(
+        from_job_body(&["--multiscale-gain", "0.3"])["multiscale_gain"],
+        0.3
+    );
+
+    for bad in ["0.05", "0.6"] {
+        for argv in [
+            image(&["--multiscale-gain", bad]),
+            from_job(&["--multiscale-gain", bad]),
+        ] {
+            let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+            let err = parse_err(&argv);
+            assert_eq!(
+                err.kind(),
+                clap::error::ErrorKind::ValueValidation,
+                "expected {argv:?} to be rejected"
+            );
+        }
+    }
 }

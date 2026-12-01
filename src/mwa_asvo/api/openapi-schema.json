@@ -3,7 +3,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "MWA ASVO API",
-    "version": "2.8.3"
+    "version": "2.9.0"
   },
   "definitions": {
     "APIKeyResponse": {
@@ -845,7 +845,7 @@
           "minimum": -2.0,
           "title": "Robust",
           "description": "The robustness parameter for Briggs weighting (typically between `-2.0` and `2.0`).",
-          "default": -0.5,
+          "default": 0,
           "x-cmd-help": "WSClean -robust (Briggs robustness) value",
           "x-cmd-value": "robust"
         },
@@ -882,7 +882,7 @@
           "minimum": 0.1,
           "title": "Auto Threshold",
           "description": "Automated stopping criteria based on residual noise level (sigma). Highly recommended.",
-          "default": 0.5,
+          "default": 5,
           "x-cmd-flag": "-auto-threshold",
           "x-cmd-help": "WSClean -auto-threshold value"
         },
@@ -892,7 +892,7 @@
           "minimum": 1.0,
           "title": "Nmiter",
           "description": "Maximum number of major iterations (re-gridding loops).",
-          "default": 10,
+          "default": 2,
           "x-cmd-flag": "-nmiter",
           "x-cmd-help": "WSClean -nmiter value (max major cleaning iterations)"
         },
@@ -902,7 +902,7 @@
           "minimum": 0.1,
           "title": "Mgain",
           "description": "Fraction of flux subtracted per major loop cycle.",
-          "default": 0.8,
+          "default": 0.85,
           "x-cmd-flag": "-mgain",
           "x-cmd-help": "WSClean -mgain value"
         },
@@ -912,7 +912,7 @@
           "minimum": 2.0,
           "title": "Auto Mask",
           "description": "Noise threshold (sigma) above which a clean mask is automatically made.",
-          "default": 3,
+          "default": 7,
           "x-cmd-flag": "-auto-mask",
           "x-cmd-help": "WSClean -auto-mask value"
         },
@@ -944,9 +944,19 @@
           "type": "boolean",
           "title": "Multiscale",
           "description": "Enables multi-scale cleaning to better model extended sources.",
-          "default": false,
+          "default": true,
           "x-cmd-flag": "-multiscale",
           "x-cmd-help": "Enable WSClean multiscale cleaning"
+        },
+        "multiscale_gain": {
+          "type": "number",
+          "maximum": 0.5,
+          "minimum": 0.1,
+          "title": "Multiscale Gain",
+          "description": "Controls the fraction of a component subtracted during each minor iteration within a single scale",
+          "default": 0.15,
+          "x-cmd-flag": "-multiscale-gain",
+          "x-cmd-help": "WSClean -multiscale-gain value"
         },
         "uv_min": {
           "type": "number",
@@ -954,7 +964,7 @@
           "minimum": 1.0,
           "title": "Uv Min",
           "description": "Filters out very short baselines (useful to suppress massive diffuse noise).",
-          "default": 75.0,
+          "default": 100.0,
           "x-cmd-flag": "-minuv-l",
           "x-cmd-help": "Minimum uv distance to image, in wavelengths (lower bound on the range that can be requested)"
         },
@@ -1134,7 +1144,7 @@
           "minimum": -2.0,
           "title": "Robust",
           "description": "The robustness parameter for Briggs weighting (typically between `-2.0` and `2.0`).",
-          "default": -0.5,
+          "default": 0,
           "x-cmd-help": "WSClean -robust (Briggs robustness) value",
           "x-cmd-value": "robust"
         },
@@ -1171,7 +1181,7 @@
           "minimum": 0.1,
           "title": "Auto Threshold",
           "description": "Automated stopping criteria based on residual noise level (sigma). Highly recommended.",
-          "default": 0.5,
+          "default": 5,
           "x-cmd-flag": "-auto-threshold",
           "x-cmd-help": "WSClean -auto-threshold value"
         },
@@ -1181,7 +1191,7 @@
           "minimum": 1.0,
           "title": "Nmiter",
           "description": "Maximum number of major iterations (re-gridding loops).",
-          "default": 10,
+          "default": 2,
           "x-cmd-flag": "-nmiter",
           "x-cmd-help": "WSClean -nmiter value (max major cleaning iterations)"
         },
@@ -1191,7 +1201,7 @@
           "minimum": 0.1,
           "title": "Mgain",
           "description": "Fraction of flux subtracted per major loop cycle.",
-          "default": 0.8,
+          "default": 0.85,
           "x-cmd-flag": "-mgain",
           "x-cmd-help": "WSClean -mgain value"
         },
@@ -1201,7 +1211,7 @@
           "minimum": 2.0,
           "title": "Auto Mask",
           "description": "Noise threshold (sigma) above which a clean mask is automatically made.",
-          "default": 3,
+          "default": 7,
           "x-cmd-flag": "-auto-mask",
           "x-cmd-help": "WSClean -auto-mask value"
         },
@@ -1233,9 +1243,19 @@
           "type": "boolean",
           "title": "Multiscale",
           "description": "Enables multi-scale cleaning to better model extended sources.",
-          "default": false,
+          "default": true,
           "x-cmd-flag": "-multiscale",
           "x-cmd-help": "Enable WSClean multiscale cleaning"
+        },
+        "multiscale_gain": {
+          "type": "number",
+          "maximum": 0.5,
+          "minimum": 0.1,
+          "title": "Multiscale Gain",
+          "description": "Controls the fraction of a component subtracted during each minor iteration within a single scale",
+          "default": 0.15,
+          "x-cmd-flag": "-multiscale-gain",
+          "x-cmd-help": "WSClean -multiscale-gain value"
         },
         "uv_min": {
           "type": "number",
@@ -1243,7 +1263,7 @@
           "minimum": 1.0,
           "title": "Uv Min",
           "description": "Filters out very short baselines (useful to suppress massive diffuse noise).",
-          "default": 75.0,
+          "default": 100.0,
           "x-cmd-flag": "-minuv-l",
           "x-cmd-help": "Minimum uv distance to image, in wavelengths (lower bound on the range that can be requested)"
         },

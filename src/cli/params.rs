@@ -357,6 +357,7 @@ pub trait WscleanHelp {
     const JOIN_POLARIZATIONS: &'static str;
     const MGAIN: &'static str;
     const MULTISCALE: &'static str;
+    const MULTISCALE_GAIN: &'static str;
     const NMITER: &'static str;
     const OUTPUT_MODE: &'static str;
     const PIXEL_SCALE: &'static str;
@@ -373,7 +374,7 @@ impl_help!(WscleanHelp for [
     ImageFromJobParams => image_from_job_params,
 ] {
     APPLY_PRIMARY_BEAM, AUTO_MASK, AUTO_THRESHOLD, ABS_THRESHOLD, CHANNELS_OUT, CLEAN_ITERATIONS,
-    IMAGE_SIZE, JOIN_CHANNELS, JOIN_POLARIZATIONS, MGAIN, MULTISCALE, NMITER, OUTPUT_MODE,
+    IMAGE_SIZE, JOIN_CHANNELS, JOIN_POLARIZATIONS, MGAIN, MULTISCALE, MULTISCALE_GAIN, NMITER, OUTPUT_MODE,
     PIXEL_SCALE, POLARIZATION, ROBUST, UV_MAX, UV_MIN, WEIGHTING, WSTACK_NWLAYERS,
 });
 
@@ -389,6 +390,7 @@ pub trait WscleanFields: SchemaDefaults + WscleanHelp {
     fn join_polarizations(&self) -> bool;
     fn mgain(&self) -> f64;
     fn multiscale(&self) -> bool;
+    fn multiscale_gain(&self) -> f64;
     fn nmiter(&self) -> NonZeroU64;
     fn polarization(&self) -> Polarization;
     fn robust(&self) -> f64;
@@ -407,6 +409,7 @@ impl_fields!(WscleanFields for [ImagingJobParams, ImageFromJobParams] {
     join_polarizations: bool,
     mgain: f64,
     multiscale: bool,
+    multiscale_gain: f64,
     nmiter: NonZeroU64,
     polarization: Polarization,
     robust: f64,
@@ -688,6 +691,9 @@ pub struct WscleanArgs<P: WscleanFields> {
     )]
     pub multiscale: bool,
 
+    #[arg(help = help_with_range(P::MULTISCALE_GAIN, validate::MULTISCALE_GAIN), long, default_value = P::schema_defaults().multiscale_gain().to_string(), value_parser = parse_f64_bounds(validate::MULTISCALE_GAIN))]
+    pub multiscale_gain: f64,
+
     #[arg(help = help_with_range(P::NMITER, validate::NMITER), long, default_value = P::schema_defaults().nmiter().get().to_string(), value_parser = parse_nmiter)]
     pub nmiter: NonZeroU64,
 
@@ -795,6 +801,7 @@ impl_apply_to!(WscleanArgs for [ImagingJobParams, ImageFromJobParams] {
         join_polarizations,
         mgain,
         multiscale,
+        multiscale_gain,
         nmiter,
         output_mode,
         pixel_scale,

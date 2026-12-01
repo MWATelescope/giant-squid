@@ -419,6 +419,7 @@ impl PyConversionJobParams {
 #[doc = concat!("    join_polarizations: ", cmd_help_text!(imaging_job_params, join_polarizations))]
 #[doc = concat!("    mgain: ", cmd_help_text!(imaging_job_params, mgain))]
 #[doc = concat!("    multiscale: ", cmd_help_text!(imaging_job_params, multiscale))]
+#[doc = concat!("    multiscale_gain: ", cmd_help_text!(imaging_job_params, multiscale_gain))]
 #[doc = concat!("    nmiter: ", cmd_help_text!(imaging_job_params, nmiter))]
 #[doc = concat!("    no_apply_amps: ", cmd_help_text!(imaging_job_params, no_apply_amps))]
 #[doc = concat!("    no_digital_gains: ", cmd_help_text!(imaging_job_params, no_digital_gains))]
@@ -479,6 +480,8 @@ pub struct PyImagingJobParams {
     pub mgain: f64,
     #[pyo3(get, set)]
     pub multiscale: bool,
+    #[pyo3(get, set)]
+    pub multiscale_gain: f64,
     #[pyo3(get, set)]
     pub nmiter: u64,
     #[pyo3(get, set)]
@@ -542,7 +545,7 @@ impl PyImagingJobParams {
 
     #[new]
     #[pyo3(
-        text_signature = "(obs_id, *, output_mode, delivery='DeliveryDestination.Acacia', delivery_format='DeliveryFormat.Tar', apply_di_cal=True, apply_primary_beam=True, auto_mask=3, auto_threshold=0.5, abs_threshold=0.001, avg_freq_res=40.0, avg_time_res=2.0, channels_out=4, clean_iterations=100000, centre='PhaseCentre.Phase', custom_centre_dec=None, custom_centre_ra=None, flag_edge_width=80.0, image_size=None, join_channels=True, join_polarizations=False, mgain=0.8, multiscale=False, nmiter=10, no_apply_amps=False, no_digital_gains=False, no_flag_dc=False, no_geometric_delay=False, no_passband_gains=False, no_cable_delay=False, no_rfi=False, pixel_scale=None, polarization='Polarization.I', robust=-0.5, uv_max=None, uv_min=75.0, weighting='ImageWeighting.Briggs', wstack_nwlayers=None, allow_resubmit=False)"
+        text_signature = "(obs_id, *, output_mode, delivery='DeliveryDestination.Acacia', delivery_format='DeliveryFormat.Tar', apply_di_cal=True, apply_primary_beam=True, auto_mask=7, auto_threshold=5.0, abs_threshold=0.001, avg_freq_res=40.0, avg_time_res=2.0, channels_out=4, clean_iterations=100000, centre='PhaseCentre.Phase', custom_centre_dec=None, custom_centre_ra=None, flag_edge_width=80.0, image_size=None, join_channels=True, join_polarizations=False, mgain=0.85, multiscale=True, multiscale_gain=0.15, nmiter=2, no_apply_amps=False, no_digital_gains=False, no_flag_dc=False, no_geometric_delay=False, no_passband_gains=False, no_cable_delay=False, no_rfi=False, pixel_scale=None, polarization='Polarization.I', robust=0.0, uv_max=None, uv_min=100.0, weighting='ImageWeighting.Briggs', wstack_nwlayers=None, allow_resubmit=False)"
     )]
     #[pyo3(signature = (
         obs_id,
@@ -568,6 +571,7 @@ impl PyImagingJobParams {
         join_polarizations = schema::imaging_defaults().join_polarizations,
         mgain = schema::imaging_defaults().mgain,
         multiscale = schema::imaging_defaults().multiscale,
+        multiscale_gain = schema::imaging_defaults().multiscale_gain,
         nmiter = schema::imaging_defaults().nmiter.get(),
         no_apply_amps = schema::imaging_defaults().no_apply_amps,
         no_digital_gains = schema::imaging_defaults().no_digital_gains,
@@ -609,6 +613,7 @@ impl PyImagingJobParams {
         join_polarizations: bool,
         mgain: f64,
         multiscale: bool,
+        multiscale_gain: f64,
         nmiter: u64,
         no_apply_amps: bool,
         no_digital_gains: Option<bool>,
@@ -648,6 +653,7 @@ impl PyImagingJobParams {
             join_polarizations,
             mgain,
             multiscale,
+            multiscale_gain,
             nmiter,
             no_apply_amps,
             no_digital_gains,
@@ -705,6 +711,7 @@ impl PyImagingJobParams {
         params.join_polarizations = self.join_polarizations;
         params.mgain = self.mgain;
         params.multiscale = self.multiscale;
+        params.multiscale_gain = self.multiscale_gain;
         params.nmiter = nmiter;
         params.no_apply_amps = self.no_apply_amps;
         params.no_digital_gains = self.no_digital_gains;
@@ -752,6 +759,7 @@ impl PyImagingJobParams {
 #[doc = concat!("    join_polarizations: ", cmd_help_text!(image_from_job_params, join_polarizations))]
 #[doc = concat!("    mgain: ", cmd_help_text!(image_from_job_params, mgain))]
 #[doc = concat!("    multiscale: ", cmd_help_text!(image_from_job_params, multiscale))]
+#[doc = concat!("    multiscale_gain: ", cmd_help_text!(image_from_job_params, multiscale_gain))]
 #[doc = concat!("    nmiter: ", cmd_help_text!(image_from_job_params, nmiter))]
 #[doc = concat!("    pixel_scale: ", cmd_help_text!(image_from_job_params, pixel_scale))]
 #[doc = concat!("    polarization: ", cmd_help_text!(image_from_job_params, polarization))]
@@ -791,6 +799,8 @@ pub struct PyImageFromJobParams {
     pub mgain: f64,
     #[pyo3(get, set)]
     pub multiscale: bool,
+    #[pyo3(get, set)]
+    pub multiscale_gain: f64,
     #[pyo3(get, set)]
     pub nmiter: u64,
     #[pyo3(get, set)]
@@ -839,7 +849,7 @@ impl PyImageFromJobParams {
 
     #[new]
     #[pyo3(
-        text_signature = "(source_job_id, *, output_mode, delivery='DeliveryDestination.Acacia', delivery_format='DeliveryFormat.Tar', apply_primary_beam=True, auto_mask=3, auto_threshold=0.5, abs_threshold=0.001, channels_out=4, clean_iterations=100000, image_size=None, join_channels=True, join_polarizations=False, mgain=0.8, multiscale=False, nmiter=10, pixel_scale=None, polarization='Polarization.I', robust=-0.5, uv_max=None, uv_min=75.0, weighting='ImageWeighting.Briggs', wstack_nwlayers=None, allow_resubmit=False)"
+        text_signature = "(source_job_id, *, output_mode, delivery='DeliveryDestination.Acacia', delivery_format='DeliveryFormat.Tar', apply_primary_beam=True, auto_mask=7, auto_threshold=5.0, abs_threshold=0.001, channels_out=4, clean_iterations=100000, image_size=None, join_channels=True, join_polarizations=False, mgain=0.85, multiscale=True, multiscale_gain=0.15, nmiter=2, pixel_scale=None, polarization='Polarization.I', robust=0.0, uv_max=None, uv_min=100.0, weighting='ImageWeighting.Briggs', wstack_nwlayers=None, allow_resubmit=False)"
     )]
     #[pyo3(signature = (
         source_job_id,
@@ -858,6 +868,7 @@ impl PyImageFromJobParams {
         join_polarizations = schema::image_from_job_defaults().join_polarizations,
         mgain = schema::image_from_job_defaults().mgain,
         multiscale = schema::image_from_job_defaults().multiscale,
+        multiscale_gain = schema::image_from_job_defaults().multiscale_gain,
         nmiter = schema::image_from_job_defaults().nmiter.get(),
         pixel_scale = schema::image_from_job_defaults().pixel_scale,
         polarization = PyPolarization::from(schema::image_from_job_defaults().polarization),
@@ -885,6 +896,7 @@ impl PyImageFromJobParams {
         join_polarizations: bool,
         mgain: f64,
         multiscale: bool,
+        multiscale_gain: f64,
         nmiter: u64,
         pixel_scale: Option<f64>,
         polarization: PyPolarization,
@@ -910,6 +922,7 @@ impl PyImageFromJobParams {
             join_polarizations,
             mgain,
             multiscale,
+            multiscale_gain,
             nmiter,
             output_mode,
             pixel_scale,
@@ -953,6 +966,7 @@ impl PyImageFromJobParams {
         params.join_polarizations = self.join_polarizations;
         params.mgain = self.mgain;
         params.multiscale = self.multiscale;
+        params.multiscale_gain = self.multiscale_gain;
         params.nmiter = nmiter;
         params.pixel_scale = self.pixel_scale;
         params.polarization = self.polarization.into();
@@ -1018,6 +1032,7 @@ impl PyImagingJobParams {
             join_polarizations: params.join_polarizations,
             mgain: params.mgain,
             multiscale: params.multiscale,
+            multiscale_gain: params.multiscale_gain,
             nmiter: params.nmiter.get(),
             no_apply_amps: params.no_apply_amps,
             no_digital_gains: params.no_digital_gains,
@@ -1057,6 +1072,7 @@ impl PyImageFromJobParams {
             join_polarizations: params.join_polarizations,
             mgain: params.mgain,
             multiscale: params.multiscale,
+            multiscale_gain: params.multiscale_gain,
             nmiter: params.nmiter.get(),
             output_mode: params.output_mode.into(),
             pixel_scale: params.pixel_scale,

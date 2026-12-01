@@ -166,7 +166,7 @@ built for:
 
 ```
 giant-squid 3.0.0
-MWA ASVO API 2.8.3
+MWA ASVO API 2.9.0
 OpenAPI 3.1.0
 ```
 
@@ -424,7 +424,7 @@ Run `giant-squid submit-image --help` for every option.
 To submit an imaging job for the Obs ID 1065880128, give any conversion options as well as imaging options:
 
 ```bash
-giant-squid submit-image 1065880128 -o fits --avg-time-res 0.5 --avg-freq-res 10 --image-size 2048 --multiscale
+giant-squid submit-image 1065880128 -o fits --avg-time-res 0.5 --avg-freq-res 10 --image-size 2048 --multiscale-gain 0.2
 ```
 
 Imaging jobs can be delivered to Acacia, Scratch or DUG.
@@ -439,27 +439,28 @@ defaults. Only the default of `--apply-di-cal` is different:
 |---|---|---|---|
 | `--apply-di-cal` | Apply the basic direction-independent calibration solution (if available) | `true` or `false`, given as `--apply-di-cal=false` | true |
 | `--apply-primary-beam` | Calculate and apply the primary beam and save images for the Jones components, with weighting identical to the weighting as used by the imager | `true` or `false`, given as `--apply-primary-beam=false` | true |
-| `--auto-mask` | WSClean -auto-mask value | 2 to 512 | 3 |
-| `--auto-threshold` | Relative clean threshold. Estimate noise level using a robust estimator and stop at sigma x stddev | 0.1 to 5 | 0.5 |
+| `--auto-mask` | WSClean -auto-mask value | 2 to 512 | 7 |
+| `--auto-threshold` | Relative clean threshold. Estimate noise level using a robust estimator and stop at sigma x stddev | 0.1 to 5 | 5 |
 | `--abs-threshold` | Absolute cleaning threshold (Jy) | 0 to 10, or null | 0.001 |
 | `--channels-out` | Number of output channel groups | 1 or more | 4 |
 | `--clean-iterations` | Maximum number of clean iterations to perform | 0 to 1000000 | 100000 |
 | `--image-size` | width and height in pixels of output image. Leave unset to let the server calculate it | one of `512`, `1024`, `2048`, `3072`, `4096`, `8192` | none |
 | `--join-channels` | Join output channel groups for cleaning | `true` or `false`, given as `--join-channels=false` | true |
 | `--join-polarizations` | Join polarisations for cleaning | flag, or `true` or `false` | false |
-| `--mgain` | WSClean -mgain value | 0.1 to 1 | 0.8 |
-| `--multiscale` | Clean on different scales. This is a new algorithm. This parameter invokes the optimized multiscale algorithm published by Offringa & Smirnov (2017) | flag, or `true` or `false` | false |
-| `--nmiter` | WSClean -nmiter value (max major cleaning iterations) | 1 to 500 | 10 |
+| `--mgain` | WSClean -mgain value | 0.1 to 1 | 0.85 |
+| `--multiscale` | Clean on different scales. This is a new algorithm. This parameter invokes the optimized multiscale algorithm published by Offringa & Smirnov (2017) | `true` or `false`, given as `--multiscale=false` | true |
+| `--multiscale-gain` | WSClean -multiscale-gain value | 0.1 to 0.5 | 0.15 |
+| `--nmiter` | WSClean -nmiter value (max major cleaning iterations) | 1 to 500 | 2 |
 | `-o`, `--output-mode` | The output mode / product to request. Required | one of `fits`, `all_fits`, `all_files` | none (required) |
 | `--pixel-scale` | Number of arcsecs per pixel. Leave unset to let the server calculate it | 10 to 120 | none |
 | `--polarization` | Polarisation to image | one of `xx`, `yy`, `xy`, `yx`, `xxyy`, `i`, `iquv` | i |
-| `--robust` | Robustness parameter- only used if `weighting=briggs` | -2 to 2 | -0.5 |
+| `--robust` | Robustness parameter- only used if `weighting=briggs` | -2 to 2 | 0 |
 | `--uv-max` | Maximum uv distance to image, in wavelengths (upper bound on the range that can be requested) | 1 to 5000 | none |
-| `--uv-min` | Minimum uv distance to image, in wavelengths | 1 to 100 | 75 |
+| `--uv-min` | Minimum uv distance to image, in wavelengths | 1 to 100 | 100 |
 | `--weighting` | Type of weighting to apply | one of `briggs`, `uniform`, `natural` | briggs |
 | `--wstack-nwlayers` | Number of w-stacking layers. Leave unset to let the server decide | 32 to 512 | none |
 
-The options `--apply-di-cal`, `--apply-primary-beam` and `--join-channels` are true by default. To turn one off,
+The options `--apply-di-cal`, `--apply-primary-beam`, `--join-channels` and `--multiscale` are true by default. To turn one off,
 join the value to the option with an equals sign, for example `--join-channels=false`.
 
 #### Imaging from a conversion job
@@ -469,7 +470,7 @@ step, so it takes none of the conversion options. It needs only the ID of the co
 `--source-job-id`, and no Obs ID (the MWA ASVO takes the Obs ID from the conversion job):
 
 ```bash
-giant-squid submit-image-from-job --source-job-id 12345 -o fits --image-size 2048 --multiscale
+giant-squid submit-image-from-job --source-job-id 12345 -o fits --image-size 2048 --multiscale-gain 0.2
 ```
 
 Run `giant-squid submit-image-from-job --help` for every option.
@@ -510,7 +511,7 @@ as in the manta-ray-client README (and the other fields of the request body of t
 | `d` | `download_type` (`vis` or `vis_meta`; required), `delivery`, `delivery_format`, `allow_resubmit` |
 | `b` | `delivery`, `delivery_format`, `allow_resubmit` |
 | `v` | `offset` and `duration` (required), `from_channel`, `to_channel`, `delivery`, `delivery_format`, `allow_resubmit` |
-| `i` | `avg_time_res`, `avg_freq_res`, `flag_edge_width`, `apply_di_cal`, `centre`, `phase_centre_ra`, `phase_centre_dec`, `image_size`, `pixel_scale`, `weighting`, `robust`, `clean_iterations`, `nmiter`, `mgain`, `auto_mask`, `uv_min`, `uv_max`, `join_polarizations`, `apply_primary_beam`, `multiscale`, `channels_out`, `abs_threshold`, `auto_threshold`, `wstack_nwlayers`, `join_channels`, `polarization`, `output_mode` (required), `no_apply_amps`, the six Birli flags of the conversion job (`no_rfi` and so on), `delivery`, `delivery_format`, `allow_resubmit` |
+| `i` | `avg_time_res`, `avg_freq_res`, `flag_edge_width`, `apply_di_cal`, `centre`, `phase_centre_ra`, `phase_centre_dec`, `image_size`, `pixel_scale`, `weighting`, `robust`, `clean_iterations`, `nmiter`, `mgain`, `auto_mask`, `uv_min`, `uv_max`, `join_polarizations`, `apply_primary_beam`, `multiscale`, `multiscale_gain`, `channels_out`, `abs_threshold`, `auto_threshold`, `wstack_nwlayers`, `join_channels`, `polarization`, `output_mode` (required), `no_apply_amps`, the six Birli flags of the conversion job (`no_rfi` and so on), `delivery`, `delivery_format`, `allow_resubmit` |
 
 How `submit-csv` works:
 

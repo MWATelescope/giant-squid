@@ -1107,6 +1107,7 @@ class ImageFromJobParams:
         join_polarizations: Join polarisations for cleaning
         mgain: WSClean -mgain value
         multiscale: Enable WSClean multiscale cleaning
+        multiscale_gain: WSClean -multiscale-gain value
         nmiter: WSClean -nmiter value (max major cleaning iterations)
         pixel_scale: Pixel scale (arcsec/pixel). Leave unset to let the server calculate it
         polarization: Polarisation to image
@@ -1169,6 +1170,10 @@ class ImageFromJobParams:
     def multiscale(self) -> builtins.bool: ...
     @multiscale.setter
     def multiscale(self, value: builtins.bool) -> None: ...
+    @property
+    def multiscale_gain(self) -> builtins.float: ...
+    @multiscale_gain.setter
+    def multiscale_gain(self, value: builtins.float) -> None: ...
     @property
     def nmiter(self) -> builtins.int: ...
     @nmiter.setter
@@ -1233,22 +1238,23 @@ class ImageFromJobParams:
         delivery: DeliveryDestination = DeliveryDestination.Acacia,
         delivery_format: DeliveryFormat = DeliveryFormat.Tar,
         apply_primary_beam: builtins.bool = True,
-        auto_mask: builtins.int = 3,
-        auto_threshold: builtins.float = 0.5,
+        auto_mask: builtins.int = 7,
+        auto_threshold: builtins.float = 5.0,
         abs_threshold: builtins.float | None = 0.001,
         channels_out: builtins.int = 4,
         clean_iterations: builtins.int = 100000,
         image_size: builtins.int | None = None,
         join_channels: builtins.bool = True,
         join_polarizations: builtins.bool = False,
-        mgain: builtins.float = 0.8,
-        multiscale: builtins.bool = False,
-        nmiter: builtins.int = 10,
+        mgain: builtins.float = 0.85,
+        multiscale: builtins.bool = True,
+        multiscale_gain: builtins.float = 0.15,
+        nmiter: builtins.int = 2,
         pixel_scale: builtins.float | None = None,
         polarization: Polarization = Polarization.I,
-        robust: builtins.float = -0.5,
+        robust: builtins.float = 0.0,
         uv_max: builtins.float | None = None,
-        uv_min: builtins.float = 75.0,
+        uv_min: builtins.float = 100.0,
         weighting: ImageWeighting = ImageWeighting.Briggs,
         wstack_nwlayers: builtins.int | None = None,
         allow_resubmit: builtins.bool | None = False,
@@ -1290,6 +1296,7 @@ class ImagingJobParams:
         join_polarizations: Join polarisations for cleaning
         mgain: WSClean -mgain value
         multiscale: Enable WSClean multiscale cleaning
+        multiscale_gain: WSClean -multiscale-gain value
         nmiter: WSClean -nmiter value (max major cleaning iterations)
         no_apply_amps: Whether to skip applying amplitude calibration solutions
         no_digital_gains: Whether to skip applying digital gains. Takes true, false or null
@@ -1388,6 +1395,10 @@ class ImagingJobParams:
     @multiscale.setter
     def multiscale(self, value: builtins.bool) -> None: ...
     @property
+    def multiscale_gain(self) -> builtins.float: ...
+    @multiscale_gain.setter
+    def multiscale_gain(self, value: builtins.float) -> None: ...
+    @property
     def nmiter(self) -> builtins.int: ...
     @nmiter.setter
     def nmiter(self, value: builtins.int) -> None: ...
@@ -1481,8 +1492,8 @@ class ImagingJobParams:
         delivery_format: DeliveryFormat = DeliveryFormat.Tar,
         apply_di_cal: builtins.bool = True,
         apply_primary_beam: builtins.bool = True,
-        auto_mask: builtins.int = 3,
-        auto_threshold: builtins.float = 0.5,
+        auto_mask: builtins.int = 7,
+        auto_threshold: builtins.float = 5.0,
         abs_threshold: builtins.float | None = 0.001,
         avg_freq_res: builtins.float | None = 40.0,
         avg_time_res: builtins.float | None = 2.0,
@@ -1495,9 +1506,10 @@ class ImagingJobParams:
         image_size: builtins.int | None = None,
         join_channels: builtins.bool = True,
         join_polarizations: builtins.bool = False,
-        mgain: builtins.float = 0.8,
-        multiscale: builtins.bool = False,
-        nmiter: builtins.int = 10,
+        mgain: builtins.float = 0.85,
+        multiscale: builtins.bool = True,
+        multiscale_gain: builtins.float = 0.15,
+        nmiter: builtins.int = 2,
         no_apply_amps: builtins.bool = False,
         no_digital_gains: builtins.bool | None = False,
         no_flag_dc: builtins.bool | None = False,
@@ -1507,9 +1519,9 @@ class ImagingJobParams:
         no_rfi: builtins.bool | None = False,
         pixel_scale: builtins.float | None = None,
         polarization: Polarization = Polarization.I,
-        robust: builtins.float = -0.5,
+        robust: builtins.float = 0.0,
         uv_max: builtins.float | None = None,
-        uv_min: builtins.float = 75.0,
+        uv_min: builtins.float = 100.0,
         weighting: ImageWeighting = ImageWeighting.Briggs,
         wstack_nwlayers: builtins.int | None = None,
         allow_resubmit: builtins.bool | None = False,

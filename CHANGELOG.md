@@ -46,6 +46,8 @@ the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
   and `--job-types` replace `--states` and `--types`, which still work. See [Listing jobs][m-list].
 * `--json` on every submit command, `download` and `cancel`. `--dry-run` prints the request body. `--version` prints
   the MWA ASVO API version. Each option that can be `null` takes the word `null`. See [Option values][m-values].
+* `--multiscale-gain` on `submit-image` and `submit-image-from-job`, `multiscale_gain` on the Python imaging classes
+  and as a key of a `submit-csv` imaging line (MWA ASVO API 2.9.0).
 * A Python package, `mwa-giant-squid`, with the API of the library and the `giant-squid` command. See
   [docs/PYTHON.md](docs/PYTHON.md) and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#python-module).
 

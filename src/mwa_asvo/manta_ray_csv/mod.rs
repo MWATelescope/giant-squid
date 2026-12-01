@@ -648,6 +648,9 @@ fn parse_imaging(
     if let Some(v) = row.boolean("multiscale")? {
         params.multiscale = v;
     }
+    if let Some(v) = row.float("multiscale_gain")? {
+        params.multiscale_gain = v;
+    }
     if let Some(v) = row.integer::<u64>("channels_out")? {
         params.channels_out = validate::channels_out(v).map_err(|e| e.to_string())?;
     }

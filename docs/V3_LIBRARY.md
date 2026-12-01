@@ -9,7 +9,7 @@ More detail:
   crate.
 - The Python module: [PYTHON.md](PYTHON.md) and the API reference, <https://mwatelescope.github.io/giant-squid/>.
 
-The library uses version 2 of the MWA ASVO API (2.8.3, OpenAPI 3.1.0). Its methods, types, names, defaults and limits
+The library uses version 2 of the MWA ASVO API (2.9.0, OpenAPI 3.1.0). Its methods, types, names, defaults and limits
 come from the API's OpenAPI schema.
 
 ## Rust library: changed

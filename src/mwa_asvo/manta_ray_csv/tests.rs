@@ -984,3 +984,11 @@ mod reading_files {
         assert_eq!(lines, [2, 3]);
     }
 }
+
+/// `multiscale_gain` (new in API 2.9.0) is a key of an imaging line.
+#[test]
+fn an_imaging_line_takes_multiscale_gain() {
+    let jobs = parse("obs_id=1349904240,job_type=i,output_mode=fits,multiscale_gain=0.3\n");
+
+    assert_has(&body(&jobs[0]), json!({"multiscale_gain": 0.3}));
+}

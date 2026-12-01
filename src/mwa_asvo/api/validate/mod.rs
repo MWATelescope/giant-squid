@@ -163,6 +163,8 @@ pub const CUSTOM_CENTRE_RA: Bounds = Bounds::between(0.0, 359.999999);
 pub const FLAG_EDGE_WIDTH: Bounds = Bounds::between(0.0, 640.0);
 /// `mgain`: the WSClean -mgain value.
 pub const MGAIN: Bounds = Bounds::between(0.1, 1.0);
+/// `multiscale_gain`: the WSClean -multiscale-gain value.
+pub const MULTISCALE_GAIN: Bounds = Bounds::between(0.1, 0.5);
 /// `nmiter`: the WSClean -nmiter value.
 pub const NMITER: Bounds = Bounds::between(1.0, 500.0);
 /// `pixel_scale`: the pixel scale (arcsec per pixel).
@@ -218,6 +220,11 @@ macro_rules! shared_imaging_checks {
                 Some($params.clean_iterations as f64),
             ),
             ("mgain", MGAIN, Some($params.mgain)),
+            (
+                "multiscale_gain",
+                MULTISCALE_GAIN,
+                Some($params.multiscale_gain),
+            ),
             ("nmiter", NMITER, Some($params.nmiter.get() as f64)),
             ("pixel_scale", PIXEL_SCALE, $params.pixel_scale),
             ("robust", ROBUST, Some($params.robust)),

@@ -10,12 +10,12 @@ job options, their names and their defaults now come from that API, so
 giant-squid, the API and its documentation use the same names everywhere.
 
 Every command except the file transfer of `download` uses version 2 of the
-MWA ASVO API (2.8.3, OpenAPI 3.1.0). A download job (visibility, metadata,
+MWA ASVO API (2.9.0, OpenAPI 3.1.0). A download job (visibility, metadata,
 voltage or beamformer) goes to `/api/v2/jobs/download`, a conversion or
 imaging job to `/api/v2/jobs/preprocess`, and an image from a conversion job
 to `/api/v2/jobs/image_from_job`. `giant-squid --version` prints
 `giant-squid 3.0.0` and the versions of the API and of the OpenAPI
-specification (for example `MWA ASVO API 2.8.3`, `OpenAPI 3.1.0`). In 2.x it
+specification (for example `MWA ASVO API 2.9.0`, `OpenAPI 3.1.0`). In 2.x it
 printed the name of the crate (`mwa_giant_squid`).
 
 The changes to the Rust library and the Python module are in
@@ -200,15 +200,16 @@ from the conversion job. As in 2.x, the conversion job must have made a CASA
 measurement set, delivered to Acacia or Scratch.
 
 The imaging defaults are now the API's. Some are as in 2.x (`briggs`
-weighting with robust -0.5, auto threshold 0.5, clean threshold 0.001,
-primary beam applied), but these changed:
+weighting, clean threshold 0.001, multiscale cleaning on, primary beam
+applied), but these changed:
 
 | Option | 2.x default | 3.0.0 default |
 |---|---|---|
 | Output mode | `fits` | none: `-o`/`--output-mode` is required (`fits`, `all_fits` or `all_files`) |
 | Image size | 3072 | not set, so the MWA ASVO calculates it: give `--image-size 3072` for the 2.x value |
 | Pixel scale | 20 | not set, so the MWA ASVO calculates it: give `--pixel-scale 20` for the 2.x value |
-| Multiscale cleaning | on | off: give `--multiscale` to turn it on |
+| Robust | -0.5 | 0: give `--robust -0.5` for the 2.x value |
+| Auto threshold | 0.5 | 5: give `--auto-threshold 0.5` for the 2.x value |
 | w-layers | 128 | not set, so the MWA ASVO decides: give `--wstack-nwlayers 128` for the 2.x value |
 
 The MWA ASVO API no longer has `clean_threshold` and `nwlayers`, so
@@ -220,7 +221,7 @@ So to image as 2.x did by default:
 ```bash
 # 3.0.0, the same imaging options as 2.x's defaults
 giant-squid submit-image 1065880128 -o fits --image-size 3072 --pixel-scale 20 \
-    --multiscale --wstack-nwlayers 128
+    --wstack-nwlayers 128 --robust -0.5 --auto-threshold 0.5
 ```
 
 For an Obs ID, the conversion part of an imaging job also has the new
