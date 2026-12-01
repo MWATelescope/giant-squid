@@ -101,9 +101,16 @@ pub(super) fn jobs_table(
 ) -> Table {
     let mut table = Table::new();
     table.load_style(JOB_TABLE_STYLE);
-    table.set_content_arrangement(ContentArrangement::Dynamic);
-    if let Some(width) = width {
-        table.set_width(width);
+    // With `Dynamic` and no width that is set, comfy-table finds the width of
+    // the terminal itself and wraps, so no `width` needs `Disabled`.
+    match width {
+        Some(width) => {
+            table.set_content_arrangement(ContentArrangement::Dynamic);
+            table.set_width(width);
+        }
+        None => {
+            table.set_content_arrangement(ContentArrangement::Disabled);
+        }
     }
     if monochrome {
         // Without a terminal, the table has no colours and no bold.

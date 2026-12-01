@@ -3041,6 +3041,25 @@ mod job_table {
         }
     }
 
+    /// With no width (`--no-wrap`, or stdout is not a terminal), the table
+    /// does not wrap, also on a terminal: comfy-table must not find the
+    /// terminal width itself. `cargo test` has no terminal, so the test checks
+    /// the arrangement and not the output.
+    #[test]
+    fn with_no_width_the_table_never_wraps() {
+        for monochrome in [true, false] {
+            let table = jobs_table(failed_jobs(), monochrome, &[], None);
+            assert!(
+                matches!(
+                    table.content_arrangement(),
+                    comfy_table::ContentArrangement::Disabled
+                ),
+                "monochrome {monochrome}: {:?}",
+                table.content_arrangement()
+            );
+        }
+    }
+
     #[test]
     fn with_no_terminal_width_each_line_of_a_cell_is_one_line() {
         let table = jobs_table(failed_jobs(), true, &[], None).to_string();
