@@ -280,11 +280,12 @@ pub enum Args {
         #[arg(long, value_delimiter = ',', value_parser = parse_field, long_help = fields_long_help(), conflicts_with_all = ["json", "legacy_json", "ids"])]
         fields: Vec<String>,
 
-        /// Print each row of the table on one line: a line break in a cell is
-        /// a space. On a terminal, the table still fits the terminal width,
-        /// so a cell that is too long is cut and ends with `...`.
+        /// Wrap the text of a cell, so that the table shows all of it. By
+        /// default, each row of the table is one line: a line break in a cell
+        /// is a space, and on a terminal a cell that is too long for the
+        /// terminal width is cut and ends with `...`.
         #[arg(long, conflicts_with_all = ["json", "legacy_json", "ids"])]
-        no_wrap: bool,
+        wrap: bool,
 
         /// Job IDs or Obs IDs to filter by. Files containing Job IDs or
         /// Obs IDs are also accepted.
@@ -556,11 +557,12 @@ pub enum Args {
         #[arg(long)]
         no_colour: bool,
 
-        /// Print each row of the table on one line: a line break in a cell is
-        /// a space. On a terminal, the table still fits the terminal width,
-        /// so a cell that is too long is cut and ends with `...`.
+        /// Wrap the text of a cell, so that the table shows all of it. By
+        /// default, each row of the table is one line: a line break in a cell
+        /// is a space, and on a terminal a cell that is too long for the
+        /// terminal width is cut and ends with `...`.
         #[arg(long, conflicts_with_all = ["json", "legacy_json"])]
-        no_wrap: bool,
+        wrap: bool,
 
         /// The Job IDs to wait for. Files containing Job IDs are also
         /// accepted. `-` reads standard input: the output of

@@ -42,7 +42,7 @@ the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
   links have expired (`JOB_EXPIRED`). See [Expired download links][m-exp].
 * `download`, `cancel` and `wait` read IDs from standard input when an argument is `-`, for example the output of the
   new `list --ids`. See [Job IDs and Obs IDs][m-ids].
-* `list`: `--date-from`, `--date-to`, `--sort-by`, `--limit` (the most jobs to show), `--fields` and `--no-wrap`
+* `list`: `--date-from`, `--date-to`, `--sort-by`, `--limit` (the most jobs to show), `--fields` and `--wrap`
   (also on `wait`).
   `--job-states` and `--job-types` replace `--states` and `--types`, which still work. See [Listing jobs][m-list].
 * `--json` on every submit command, `download` and `cancel`. `--dry-run` prints the request body. `--version` prints

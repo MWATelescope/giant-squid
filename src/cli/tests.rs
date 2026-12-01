@@ -3041,9 +3041,8 @@ mod job_table {
         }
     }
 
-    /// With no width (`--no-wrap`, or stdout is not a terminal), the table
-    /// does not wrap, also on a terminal: comfy-table must not find the
-    /// terminal width itself. `cargo test` has no terminal, so the test checks
+    /// `--wrap` with no width (stdout is not a terminal): the table does not
+    /// wrap. comfy-table must not find the terminal width itself. `cargo test` has no terminal, so the test checks
     /// the arrangement and not the output.
     #[test]
     fn with_no_width_the_table_never_wraps() {
@@ -3069,7 +3068,7 @@ mod job_table {
     /// text.
     const ONE_LINE_WIDTH: u16 = 120;
 
-    /// `--no-wrap` on a terminal: the row of the job is one line, and the
+    /// The default on a terminal: the row of the job is one line, and the
     /// table is not wider than the terminal. The error text is cut, and the
     /// line break in it is a space.
     #[test]
@@ -3098,7 +3097,7 @@ mod job_table {
         }
     }
 
-    /// `--no-wrap` on a pipe: the row is one line, and no text is cut.
+    /// The default on a pipe: the row is one line, and no text is cut.
     #[test]
     fn a_one_line_table_with_no_width_has_all_the_text() {
         let table = one_line_jobs_table(failed_jobs(), true, &[], None).to_string();
@@ -3127,45 +3126,45 @@ mod job_table {
     }
 }
 
-/// `list --no-wrap` is an option of the table only, so it cannot be used
-/// with an output that has no table.
+/// `list --wrap` is an option of the table only, so it cannot be used with
+/// an output that has no table.
 #[test]
-fn list_no_wrap_is_a_table_option() {
-    match parse(&["giant-squid", "list", "--no-wrap"]) {
-        Args::List { no_wrap, .. } => assert!(no_wrap),
+fn list_wrap_is_a_table_option() {
+    match parse(&["giant-squid", "list", "--wrap"]) {
+        Args::List { wrap, .. } => assert!(wrap),
         other => panic!("expected list, got {other:?}"),
     }
     match parse(&["giant-squid", "list"]) {
-        Args::List { no_wrap, .. } => assert!(!no_wrap, "the table wraps by default"),
+        Args::List { wrap, .. } => assert!(!wrap, "each row is one line by default"),
         other => panic!("expected list, got {other:?}"),
     }
     for other in ["--json", "--legacy-json", "--ids"] {
-        let err = parse_err(&["giant-squid", "list", "--no-wrap", other]);
+        let err = parse_err(&["giant-squid", "list", "--wrap", other]);
         assert_eq!(
             err.kind(),
             clap::error::ErrorKind::ArgumentConflict,
-            "--no-wrap {other}"
+            "--wrap {other}"
         );
     }
 }
 
-/// `wait --no-wrap`, as `list --no-wrap`: a table option only.
+/// `wait --wrap`, as `list --wrap`: a table option only.
 #[test]
-fn wait_no_wrap_is_a_table_option() {
-    match parse(&["giant-squid", "wait", "--no-wrap", TEST_JOB_ID]) {
-        Args::Wait { no_wrap, .. } => assert!(no_wrap),
+fn wait_wrap_is_a_table_option() {
+    match parse(&["giant-squid", "wait", "--wrap", TEST_JOB_ID]) {
+        Args::Wait { wrap, .. } => assert!(wrap),
         other => panic!("expected wait, got {other:?}"),
     }
     match parse(&["giant-squid", "wait", TEST_JOB_ID]) {
-        Args::Wait { no_wrap, .. } => assert!(!no_wrap, "the table wraps by default"),
+        Args::Wait { wrap, .. } => assert!(!wrap, "each row is one line by default"),
         other => panic!("expected wait, got {other:?}"),
     }
     for other in ["--json", "--legacy-json"] {
-        let err = parse_err(&["giant-squid", "wait", "--no-wrap", other, TEST_JOB_ID]);
+        let err = parse_err(&["giant-squid", "wait", "--wrap", other, TEST_JOB_ID]);
         assert_eq!(
             err.kind(),
             clap::error::ErrorKind::ArgumentConflict,
-            "--no-wrap {other}"
+            "--wrap {other}"
         );
     }
 }

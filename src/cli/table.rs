@@ -71,8 +71,8 @@ pub(super) fn monochrome(no_colour: bool, no_color: Option<std::ffi::OsString>) 
 /// Print `jobs` to stdout as a table, or a short message if there are none.
 /// The table is coloured only on a terminal, and not with `no_colour` or
 /// `NO_COLOR` (set and not empty). On a terminal, the table fits its width:
-/// the text of a cell wraps, or with `no_wrap` each row is one line and a
-/// cell that is too long is cut. It has one more column for each of `fields`
+/// each row is one line and a cell that is too long is cut, or with `wrap`
+/// the text of a cell wraps. It has one more column for each of `fields`
 /// (names that [`crate::parse_job_field`] accepted), after the others; a
 /// cell is empty if the job does not have the field.
 ///
@@ -83,7 +83,7 @@ pub(super) fn monochrome(no_colour: bool, no_color: Option<std::ffi::OsString>) 
 pub fn print_jobs_table(
     jobs: MwaAsvoJobVec,
     no_colour: bool,
-    no_wrap: bool,
+    wrap: bool,
     fields: &[String],
 ) -> std::io::Result<()> {
     if jobs.0.is_empty() {
@@ -91,10 +91,10 @@ pub fn print_jobs_table(
     }
     let monochrome = monochrome(no_colour, std::env::var_os(ENV_NO_COLOR));
     let width = terminal_width();
-    let table = if no_wrap {
-        one_line_jobs_table(jobs, monochrome, fields, width)
-    } else {
+    let table = if wrap {
         jobs_table(jobs, monochrome, fields, width)
+    } else {
+        one_line_jobs_table(jobs, monochrome, fields, width)
     };
     print_line(table)
 }
@@ -119,8 +119,8 @@ enum RowLayout {
     OneLine,
 }
 
-/// The job table of `jobs` (see [`print_jobs_table`]). With `width`, the
-/// table is at most that wide, and the text of a cell wraps. With no
+/// The job table of `jobs` with the text of a cell wrapped (`--wrap`). With
+/// `width`, the table is at most that wide, and the text of a cell wraps. With no
 /// `width`, each line of a cell is one line, however long.
 pub(super) fn jobs_table(
     jobs: MwaAsvoJobVec,
@@ -131,7 +131,7 @@ pub(super) fn jobs_table(
     build_jobs_table(jobs, monochrome, fields, width, RowLayout::Wrap)
 }
 
-/// The job table of `jobs` with each row on one line (`--no-wrap`). With
+/// The job table of `jobs` with each row on one line (the default). With
 /// `width`, the table is at most that wide, and a cell that is too long is
 /// cut. With no `width`, no cell is cut.
 pub(super) fn one_line_jobs_table(
