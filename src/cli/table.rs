@@ -7,7 +7,9 @@
 //! The library prints nothing, so the table lives in the CLI.
 
 use comfy_table::presets::ASCII_FULL_CONDENSED;
-use comfy_table::{Attribute, Cell, Color, ContentArrangement, LineStyle, Row, Table, TableStyle};
+use comfy_table::{
+    Attribute, Cell, Color, ColumnConstraint, ContentArrangement, LineStyle, Row, Table, TableStyle,
+};
 use jiff::Timestamp;
 
 use super::print_line;
@@ -21,12 +23,20 @@ const COMPLETED_FORMAT: &str = "%Y-%m-%d %H:%M";
 const JOB_TABLE_STYLE: TableStyle =
     ASCII_FULL_CONDENSED.header_separator(LineStyle::new('+', '=', '+', '+'));
 
+/// The end of a cell that a one-line table ([`one_line_jobs_table`]) cuts
+/// to fit. It is ASCII, as the borders of the table are.
+const TRUNCATION_INDICATOR: &str = "...";
+
+/// The title of the column of the job state. Its text (an error text) can
+/// be long, so a one-line table cuts this column, and not the short ones.
+const JOB_STATE_TITLE: &str = "Job State";
+
 /// The column titles of the job table.
 const JOB_TABLE_HEADER: [&str; 7] = [
     "Job ID",
     "Obs ID",
     "Job Type",
-    "Job State",
+    JOB_STATE_TITLE,
     "File Size",
     "Delivery",
     "Completed",
@@ -60,8 +70,9 @@ pub(super) fn monochrome(no_colour: bool, no_color: Option<std::ffi::OsString>) 
 
 /// Print `jobs` to stdout as a table, or a short message if there are none.
 /// The table is coloured only on a terminal, and not with `no_colour` or
-/// `NO_COLOR` (set and not empty). On a terminal, the table fits its width
-/// (the text of a cell wraps), unless `no_wrap`. It has one more column for each of `fields`
+/// `NO_COLOR` (set and not empty). On a terminal, the table fits its width:
+/// the text of a cell wraps, or with `no_wrap` each row is one line and a
+/// cell that is too long is cut. It has one more column for each of `fields`
 /// (names that [`crate::parse_job_field`] accepted), after the others; a
 /// cell is empty if the job does not have the field.
 ///
@@ -79,27 +90,81 @@ pub fn print_jobs_table(
         return print_line("You have no jobs.");
     }
     let monochrome = monochrome(no_colour, std::env::var_os(ENV_NO_COLOR));
-    let width = if no_wrap { None } else { terminal_width() };
-    print_line(jobs_table(jobs, monochrome, fields, width))
+    let width = terminal_width();
+    let table = if no_wrap {
+        one_line_jobs_table(jobs, monochrome, fields, width)
+    } else {
+        jobs_table(jobs, monochrome, fields, width)
+    };
+    print_line(table)
 }
 
 /// The width (columns) of the terminal that stdout is, or none if stdout is
 /// not a terminal. comfy-table finds it only while a table is not
-/// `force_no_tty`, so [`jobs_table`] gets it from here.
+/// `force_no_tty`, so [`jobs_table`] and [`one_line_jobs_table`] get it from
+/// here.
 fn terminal_width() -> Option<u16> {
     Table::new().width()
 }
 
+/// How the rows of the job table use the lines of the output.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RowLayout {
+    /// The text of a cell wraps to fit the width of the table, and each
+    /// line break of a cell starts a new line.
+    Wrap,
+    /// Each row is one line: a line break of a cell is a space, and a cell
+    /// that is too wide for the table is cut and ends with
+    /// [`TRUNCATION_INDICATOR`].
+    OneLine,
+}
+
 /// The job table of `jobs` (see [`print_jobs_table`]). With `width`, the
 /// table is at most that wide, and the text of a cell wraps. With no
-/// `width`, each row is one line, however long.
+/// `width`, each line of a cell is one line, however long.
 pub(super) fn jobs_table(
     jobs: MwaAsvoJobVec,
     monochrome: bool,
     fields: &[String],
     width: Option<u16>,
 ) -> Table {
+    build_jobs_table(jobs, monochrome, fields, width, RowLayout::Wrap)
+}
+
+/// The job table of `jobs` with each row on one line (`--no-wrap`). With
+/// `width`, the table is at most that wide, and a cell that is too long is
+/// cut. With no `width`, no cell is cut.
+pub(super) fn one_line_jobs_table(
+    jobs: MwaAsvoJobVec,
+    monochrome: bool,
+    fields: &[String],
+    width: Option<u16>,
+) -> Table {
+    build_jobs_table(jobs, monochrome, fields, width, RowLayout::OneLine)
+}
+
+/// `text` on one line: each line break is a space.
+fn on_one_line(text: String) -> String {
+    if text.contains('\n') {
+        text.lines().collect::<Vec<_>>().join(" ")
+    } else {
+        text
+    }
+}
+
+/// The job table of `jobs`, with the rows in `layout`.
+fn build_jobs_table(
+    jobs: MwaAsvoJobVec,
+    monochrome: bool,
+    fields: &[String],
+    width: Option<u16>,
+    layout: RowLayout,
+) -> Table {
+    let one_line = layout == RowLayout::OneLine;
+    // The text of a cell that can have line breaks.
+    let cell_text = |text: String| if one_line { on_one_line(text) } else { text };
     let mut table = Table::new();
+    table.set_truncation_indicator(TRUNCATION_INDICATOR);
     table.load_style(JOB_TABLE_STYLE);
     // With `Dynamic` and no width that is set, comfy-table finds the width of
     // the terminal itself and wraps, so no `width` needs `Disabled`.
@@ -140,7 +205,7 @@ pub(super) fn jobs_table(
             Cell::new(j.job_id()),
             Cell::new(j.obs_id()),
             Cell::new(j.job_type).fg(job_type_colour(j.job_type)),
-            Cell::new(job_state_text(&j, now)).fg(job_state_colour(&j, now)),
+            Cell::new(cell_text(job_state_text(&j, now))).fg(job_state_colour(&j, now)),
             Cell::new(size.unwrap_or_default()),
             Cell::new(delivery.unwrap_or_default()),
             Cell::new(completed.unwrap_or_default()),
@@ -148,9 +213,27 @@ pub(super) fn jobs_table(
         cells.extend(
             fields
                 .iter()
-                .map(|field| Cell::new(job_field_value(&j, field).unwrap_or_default())),
+                .map(|field| Cell::new(cell_text(job_field_value(&j, field).unwrap_or_default()))),
         );
-        table.add_row(Row::from(cells));
+        let mut row = Row::from(cells);
+        if one_line {
+            // A cell that is still too wide is cut to one line.
+            row.max_height(1);
+        }
+        table.add_row(row);
+    }
+    if one_line {
+        // The short columns keep the width of their text, so that only the
+        // job state (and the columns of `fields`) are cut.
+        let short_columns = JOB_TABLE_HEADER
+            .iter()
+            .enumerate()
+            .filter(|(_, title)| **title != JOB_STATE_TITLE);
+        for (index, _) in short_columns {
+            if let Some(column) = table.column_mut(index) {
+                column.set_constraint(ColumnConstraint::ContentWidth);
+            }
+        }
     }
     table
 }

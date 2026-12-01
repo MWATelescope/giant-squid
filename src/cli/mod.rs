@@ -280,9 +280,9 @@ pub enum Args {
         #[arg(long, value_delimiter = ',', value_parser = parse_field, long_help = fields_long_help(), conflicts_with_all = ["json", "legacy_json", "ids"])]
         fields: Vec<String>,
 
-        /// Do not wrap the text of a cell to fit the table into the width of
-        /// the terminal: each row is one line (a line of the error text of a
-        /// job is a line of its own).
+        /// Print each row of the table on one line: a line break in a cell is
+        /// a space. On a terminal, the table still fits the terminal width,
+        /// so a cell that is too long is cut and ends with `...`.
         #[arg(long, conflicts_with_all = ["json", "legacy_json", "ids"])]
         no_wrap: bool,
 
@@ -556,9 +556,9 @@ pub enum Args {
         #[arg(long)]
         no_colour: bool,
 
-        /// Do not wrap the text of a cell to fit the table into the width of
-        /// the terminal: each row is one line (a line of the error text of a
-        /// job is a line of its own).
+        /// Print each row of the table on one line: a line break in a cell is
+        /// a space. On a terminal, the table still fits the terminal width,
+        /// so a cell that is too long is cut and ends with `...`.
         #[arg(long, conflicts_with_all = ["json", "legacy_json"])]
         no_wrap: bool,
 

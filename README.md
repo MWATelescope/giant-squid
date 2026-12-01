@@ -574,7 +574,7 @@ Use this command (short name `l`) to view the state of all of your MWA ASVO jobs
 | `--sort-by` | The column to sort the jobs by: `id`, `created` or `completed` |
 | `--fields` | Add a column for each of these job fields: see [Filter MWA ASVO job listing](#filter-mwa-asvo-job-listing) |
 | `--no-colour` | Print the table without colours. Useful when your terminal background is not black |
-| `--no-wrap` | On a terminal, the table fits the terminal width, and the text of a cell wraps. With `--no-wrap`, each row is one line |
+| `--no-wrap` | On a terminal, the table fits the terminal width, and the text of a cell wraps. With `--no-wrap`, each row is one line, and a cell that is too long (for example an error text) is cut and ends with `...` |
 | `-v`, `--verbosity` | Show more log messages. Repeat it for more. Cannot be used with `--json` or `--legacy-json` |
 
 Run `giant-squid list --help` for every option.

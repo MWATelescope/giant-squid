@@ -2982,7 +2982,7 @@ mod job_table {
     use crate::mwa_asvo::MwaAsvoJobVec;
     use crate::test_config::{job_id, job_type, mwa_asvo_job, test_obs_id};
 
-    use super::super::table::jobs_table;
+    use super::super::table::{jobs_table, one_line_jobs_table};
 
     /// A terminal width that is narrower than the error text.
     const NARROW_WIDTH: u16 = 80;
@@ -3058,6 +3058,61 @@ mod job_table {
                 table.content_arrangement()
             );
         }
+    }
+
+    /// The lines of a table of one job when each row is one line: the top
+    /// border, the header, the line under the header, the row and the bottom
+    /// border.
+    const ONE_JOB_ONE_LINE_TABLE_LINES: usize = 5;
+
+    /// A terminal width that the short columns fit in, but not the error
+    /// text.
+    const ONE_LINE_WIDTH: u16 = 120;
+
+    /// `--no-wrap` on a terminal: the row of the job is one line, and the
+    /// table is not wider than the terminal. The error text is cut, and the
+    /// line break in it is a space.
+    #[test]
+    fn a_one_line_table_fits_the_terminal_width() {
+        for monochrome in [true, false] {
+            let table = one_line_jobs_table(failed_jobs(), monochrome, &[], Some(ONE_LINE_WIDTH))
+                .to_string();
+
+            assert_eq!(
+                table.lines().count(),
+                ONE_JOB_ONE_LINE_TABLE_LINES,
+                "{table}"
+            );
+            if monochrome {
+                assert!(
+                    widest_line(&table) <= usize::from(ONE_LINE_WIDTH),
+                    "a line is wider than {ONE_LINE_WIDTH}:\n{table}"
+                );
+            }
+            // Only the job state is cut.
+            assert!(table.contains("File Size"), "{table}");
+            assert!(table.contains("2026-11-29 23:50"), "{table}");
+            assert!(table.contains("error: Unexpected"), "{table}");
+            assert!(table.contains("..."), "{table}");
+            assert!(!table.contains("STDOUT"), "{table}");
+        }
+    }
+
+    /// `--no-wrap` on a pipe: the row is one line, and no text is cut.
+    #[test]
+    fn a_one_line_table_with_no_width_has_all_the_text() {
+        let table = one_line_jobs_table(failed_jobs(), true, &[], None).to_string();
+
+        assert_eq!(
+            table.lines().count(),
+            ONE_JOB_ONE_LINE_TABLE_LINES,
+            "{table}"
+        );
+        assert!(
+            table.contains("return code 255 STDOUT: 2026-Nov-30 07:47:38.105442 2026-Nov-30"),
+            "{table}"
+        );
+        assert!(table.contains("WSClean version 3...."), "{table}");
     }
 
     #[test]
