@@ -809,12 +809,14 @@ fn log_read_from_stdin(from_stdin: bool, job_count: usize) {
 }
 
 /// Print `jobs` as `list` and `wait` do: as the legacy JSON of giant-squid
-/// 2.x (`legacy_json`, with a warning), as JSON (`json`), or as a table.
+/// 2.x (`legacy_json`, with a warning), as JSON (`json`), or as a table
+/// (wrapped to the terminal width, unless `no_wrap`).
 fn print_jobs(
     jobs: MwaAsvoJobVec,
     json: bool,
     legacy_json: bool,
     no_colour: bool,
+    no_wrap: bool,
     fields: &[String],
 ) -> anyhow::Result<()> {
     if legacy_json {
@@ -825,7 +827,7 @@ fn print_jobs(
         let jobs_json = jobs.json()?;
         print_line(jobs_json)?;
     } else {
-        print_jobs_table(jobs, no_colour, fields)?;
+        print_jobs_table(jobs, no_colour, no_wrap, fields)?;
     }
     Ok(())
 }
@@ -855,6 +857,7 @@ fn run(args: Args) -> anyhow::Result<()> {
             sort_by,
             limit,
             fields,
+            no_wrap,
         } => {
             init_logger(verbosity, json);
 
@@ -878,7 +881,7 @@ fn run(args: Args) -> anyhow::Result<()> {
             if ids {
                 print_job_ids(&jobs)?;
             } else {
-                print_jobs(jobs, json, legacy_json, no_colour, &fields)?;
+                print_jobs(jobs, json, legacy_json, no_colour, no_wrap, &fields)?;
             }
         }
 
@@ -1156,6 +1159,7 @@ fn run(args: Args) -> anyhow::Result<()> {
             json,
             legacy_json,
             no_colour,
+            no_wrap,
         } => {
             let Some((parsed_job_ids, from_stdin)) = read_job_ids(&jobs)? else {
                 init_logger(verbosity, json);
@@ -1174,7 +1178,7 @@ fn run(args: Args) -> anyhow::Result<()> {
                 ..JobsFilter::default()
             })?;
 
-            print_jobs(jobs, json, legacy_json, no_colour, &[])?;
+            print_jobs(jobs, json, legacy_json, no_colour, no_wrap, &[])?;
         }
 
         Args::Cancel {

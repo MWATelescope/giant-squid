@@ -3052,3 +3052,46 @@ mod job_table {
         );
     }
 }
+
+/// `list --no-wrap` is an option of the table only, so it cannot be used
+/// with an output that has no table.
+#[test]
+fn list_no_wrap_is_a_table_option() {
+    match parse(&["giant-squid", "list", "--no-wrap"]) {
+        Args::List { no_wrap, .. } => assert!(no_wrap),
+        other => panic!("expected list, got {other:?}"),
+    }
+    match parse(&["giant-squid", "list"]) {
+        Args::List { no_wrap, .. } => assert!(!no_wrap, "the table wraps by default"),
+        other => panic!("expected list, got {other:?}"),
+    }
+    for other in ["--json", "--legacy-json", "--ids"] {
+        let err = parse_err(&["giant-squid", "list", "--no-wrap", other]);
+        assert_eq!(
+            err.kind(),
+            clap::error::ErrorKind::ArgumentConflict,
+            "--no-wrap {other}"
+        );
+    }
+}
+
+/// `wait --no-wrap`, as `list --no-wrap`: a table option only.
+#[test]
+fn wait_no_wrap_is_a_table_option() {
+    match parse(&["giant-squid", "wait", "--no-wrap", TEST_JOB_ID]) {
+        Args::Wait { no_wrap, .. } => assert!(no_wrap),
+        other => panic!("expected wait, got {other:?}"),
+    }
+    match parse(&["giant-squid", "wait", TEST_JOB_ID]) {
+        Args::Wait { no_wrap, .. } => assert!(!no_wrap, "the table wraps by default"),
+        other => panic!("expected wait, got {other:?}"),
+    }
+    for other in ["--json", "--legacy-json"] {
+        let err = parse_err(&["giant-squid", "wait", "--no-wrap", other, TEST_JOB_ID]);
+        assert_eq!(
+            err.kind(),
+            clap::error::ErrorKind::ArgumentConflict,
+            "--no-wrap {other}"
+        );
+    }
+}

@@ -280,6 +280,12 @@ pub enum Args {
         #[arg(long, value_delimiter = ',', value_parser = parse_field, long_help = fields_long_help(), conflicts_with_all = ["json", "legacy_json", "ids"])]
         fields: Vec<String>,
 
+        /// Do not wrap the text of a cell to fit the table into the width of
+        /// the terminal: each row is one line (a line of the error text of a
+        /// job is a line of its own).
+        #[arg(long, conflicts_with_all = ["json", "legacy_json", "ids"])]
+        no_wrap: bool,
+
         /// Job IDs or Obs IDs to filter by. Files containing Job IDs or
         /// Obs IDs are also accepted.
         #[arg(id = "JOB_ID_OR_OBS_ID")]
@@ -549,6 +555,12 @@ pub enum Args {
         /// Disables colouring of output. Useful when you have a non-black terminal background for example
         #[arg(long)]
         no_colour: bool,
+
+        /// Do not wrap the text of a cell to fit the table into the width of
+        /// the terminal: each row is one line (a line of the error text of a
+        /// job is a line of its own).
+        #[arg(long, conflicts_with_all = ["json", "legacy_json"])]
+        no_wrap: bool,
 
         /// The Job IDs to wait for. Files containing Job IDs are also
         /// accepted. `-` reads standard input: the output of
