@@ -7,7 +7,7 @@
 //! The library prints nothing, so the table lives in the CLI.
 
 use comfy_table::presets::ASCII_FULL_CONDENSED;
-use comfy_table::{Attribute, Cell, Color, LineStyle, Row, Table, TableStyle};
+use comfy_table::{Attribute, Cell, Color, ContentArrangement, LineStyle, Row, Table, TableStyle};
 use jiff::Timestamp;
 
 use super::print_line;
@@ -60,9 +60,10 @@ pub(super) fn monochrome(no_colour: bool, no_color: Option<std::ffi::OsString>) 
 
 /// Print `jobs` to stdout as a table, or a short message if there are none.
 /// The table is coloured only on a terminal, and not with `no_colour` or
-/// `NO_COLOR` (set and not empty). It has one more column for each of
-/// `fields` (names that [`crate::parse_job_field`] accepted), after the
-/// others; a cell is empty if the job does not have the field.
+/// `NO_COLOR` (set and not empty). On a terminal, the table fits its width:
+/// the text of a cell wraps. It has one more column for each of `fields`
+/// (names that [`crate::parse_job_field`] accepted), after the others; a
+/// cell is empty if the job does not have the field.
 ///
 /// # Errors
 ///
@@ -76,9 +77,33 @@ pub fn print_jobs_table(
     if jobs.0.is_empty() {
         return print_line("You have no jobs.");
     }
+    let monochrome = monochrome(no_colour, std::env::var_os(ENV_NO_COLOR));
+    print_line(jobs_table(jobs, monochrome, fields, terminal_width()))
+}
+
+/// The width (columns) of the terminal that stdout is, or none if stdout is
+/// not a terminal. comfy-table finds it only while a table is not
+/// `force_no_tty`, so [`jobs_table`] gets it from here.
+fn terminal_width() -> Option<u16> {
+    Table::new().width()
+}
+
+/// The job table of `jobs` (see [`print_jobs_table`]). With `width`, the
+/// table is at most that wide, and the text of a cell wraps. With no
+/// `width`, each row is one line, however long.
+pub(super) fn jobs_table(
+    jobs: MwaAsvoJobVec,
+    monochrome: bool,
+    fields: &[String],
+    width: Option<u16>,
+) -> Table {
     let mut table = Table::new();
     table.load_style(JOB_TABLE_STYLE);
-    if monochrome(no_colour, std::env::var_os(ENV_NO_COLOR)) {
+    table.set_content_arrangement(ContentArrangement::Dynamic);
+    if let Some(width) = width {
+        table.set_width(width);
+    }
+    if monochrome {
         // Without a terminal, the table has no colours and no bold.
         table.force_no_tty();
     }
@@ -118,8 +143,7 @@ pub fn print_jobs_table(
         );
         table.add_row(Row::from(cells));
     }
-
-    print_line(table)
+    table
 }
 
 /// The colour of a job type cell.

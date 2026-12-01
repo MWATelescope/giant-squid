@@ -2974,3 +2974,81 @@ fn multiscale_gain_is_a_wsclean_option_of_both_imaging_commands() {
         }
     }
 }
+
+/// The job table of `list` and `wait`, with one imaging job in the `error`
+/// state that has a long error text of two lines, as the MWA ASVO gives it.
+mod job_table {
+    use crate::mwa_asvo::api::openapi::{JobDetailResponse, JobState};
+    use crate::mwa_asvo::MwaAsvoJobVec;
+    use crate::test_config::{job_id, job_type, mwa_asvo_job, test_obs_id};
+
+    use super::super::table::jobs_table;
+
+    /// A terminal width that is narrower than the error text.
+    const NARROW_WIDTH: u16 = 80;
+
+    /// An error text of two lines, each longer than [`NARROW_WIDTH`].
+    const LONG_ERROR: &str =
+        "Unexpected failure. Please retry the job. If this continues, contact \
+        support. wsclean failed with return code 255\nSTDOUT: 2026-Nov-30 07:47:38.105442 \
+        2026-Nov-30 07:47:38.105479 WSClean version 3....";
+
+    fn failed_jobs() -> MwaAsvoJobVec {
+        MwaAsvoJobVec(vec![mwa_asvo_job(
+            test_obs_id(),
+            JobDetailResponse {
+                job_id: job_id(1130998),
+                obs_id: 0,
+                job_type: job_type("imaging"),
+                job_state: JobState::Error,
+                product: None,
+                created: "2026-11-29T23:00:00Z".parse().expect("a valid time"),
+                started: None,
+                completed: Some("2026-11-29T23:50:00Z".parse().expect("a valid time")),
+                modified: None,
+                error_code: None,
+                error_text: Some(LONG_ERROR.to_string()),
+                user_id: 1,
+                first_name: "Test".to_string(),
+                last_name: "User".to_string(),
+                job_params: Default::default(),
+            },
+        )])
+    }
+
+    /// The widest line of `table`, in characters.
+    fn widest_line(table: &str) -> usize {
+        table
+            .lines()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn the_table_fits_the_terminal_width() {
+        for monochrome in [true, false] {
+            let table = jobs_table(failed_jobs(), monochrome, &[], Some(NARROW_WIDTH)).to_string();
+            if monochrome {
+                assert!(
+                    widest_line(&table) <= usize::from(NARROW_WIDTH),
+                    "a line is wider than {NARROW_WIDTH}:\n{table}"
+                );
+            }
+            // The whole error text is in the table, wrapped.
+            assert!(table.contains("wsclean"), "{table}");
+            assert!(table.contains("WSClean"), "{table}");
+        }
+    }
+
+    #[test]
+    fn with_no_terminal_width_each_line_of_a_cell_is_one_line() {
+        let table = jobs_table(failed_jobs(), true, &[], None).to_string();
+
+        assert!(widest_line(&table) > usize::from(NARROW_WIDTH), "{table}");
+        assert!(
+            table.contains("wsclean failed with return code 255"),
+            "{table}"
+        );
+    }
+}
