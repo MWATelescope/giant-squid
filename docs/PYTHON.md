@@ -17,6 +17,26 @@ The module has the same API as the Rust library, with the same names.
 The API reference (every class, method and argument, with types) is at
 <https://mwatelescope.github.io/giant-squid/>.
 
+## Table of Contents
+
+- [Install](#install)
+- [The giant-squid command](#the-giant-squid-command)
+- [Authentication](#authentication)
+- [List jobs](#list-jobs)
+  - [Obs IDs](#obs-ids)
+- [Submit jobs](#submit-jobs)
+  - [Submit one job for each of several Obs IDs](#submit-one-job-for-each-of-several-obs-ids)
+  - [Submit the jobs of a manta-ray-client CSV file](#submit-the-jobs-of-a-manta-ray-client-csv-file)
+    - [The steps of `submit_csv_file`](#the-steps-of-submit_csv_file)
+- [Wait for jobs](#wait-for-jobs)
+- [Download](#download)
+  - [Resume and Ctrl-C](#resume-and-ctrl-c)
+  - [Progress](#progress)
+- [Errors](#errors)
+- [Logging](#logging)
+- [Threads](#threads)
+- [Limits](#limits)
+
 ## Install
 
 ```bash

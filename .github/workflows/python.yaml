@@ -3,7 +3,7 @@ name: Python
 permissions:
   contents: read
 
-# The Python package (mwa-giant-squid): lint, test, build wheels. See docs/PYTHON_BINDINGS.md.
+# The Python package (mwa-giant-squid): lint, test, build wheels. See docs/history/PYTHON_BINDINGS.md.
 # Publishing to PyPI is done by releases.yaml.
 
 on:
@@ -16,7 +16,7 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # No MWA ASVO credentials here on purpose: every test runs against a local mock server (see docs/TESTING.md).
+  # No MWA ASVO credentials here on purpose: every test runs against a local mock server (see docs/history/TESTING.md).
 
 # Cancel the run in progress for this ref when a new push arrives.
 concurrency:

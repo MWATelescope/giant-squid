@@ -21,6 +21,30 @@ printed the name of the crate (`mwa_giant_squid`).
 The changes to the Rust library and the Python module are in
 [V3_LIBRARY.md](V3_LIBRARY.md).
 
+## Table of Contents
+
+- [Quick checklist](#quick-checklist)
+- [No more `-p` / `--parameters`](#no-more--p----parameters)
+  - [Option values and help](#option-values-and-help)
+- [Conversion jobs (`submit-preprocess`)](#conversion-jobs-submit-preprocess)
+- [Imaging jobs (`submit-image` and `submit-image-from-job`)](#imaging-jobs-submit-image-and-submit-image-from-job)
+- [Other submit commands](#other-submit-commands)
+  - [Deprecated submit commands](#deprecated-submit-commands)
+- [Output: logs go to stderr](#output-logs-go-to-stderr)
+  - [Messages, errors and exit codes](#messages-errors-and-exit-codes)
+  - [Errors with `--json`](#errors-with---json)
+- [Listing jobs (`list`)](#listing-jobs-list)
+- [Waiting and cancelling (`wait`, `cancel`)](#waiting-and-cancelling-wait-cancel)
+- [JSON output (`list --json`, `wait --json`)](#json-output-list---json-wait---json)
+- [Downloading (`download`)](#downloading-download)
+  - [Expired download links](#expired-download-links)
+  - [Fixes to `download`](#fixes-to-download)
+  - [Safety of the download directory](#safety-of-the-download-directory)
+- [Authentication and environment variables](#authentication-and-environment-variables)
+- [Job IDs and Obs IDs](#job-ids-and-obs-ids)
+- [Short flags](#short-flags)
+- [Docker](#docker)
+
 ## Quick checklist
 
 1. If you submit **conversion or imaging jobs**, check the new defaults

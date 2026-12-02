@@ -9,7 +9,7 @@ the history of the work. The changes that a user of 2.5.1 sees are in the 3.0.0 
 
 giant-squid 3.0.0 uses version 2 of the MWA ASVO API. The job options, their names, their defaults and their
 limits now come from the API's OpenAPI schema, so giant-squid, the API and its documentation use the same names.
-Several defaults, option names and output formats changed: **read [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md)
+Several defaults, option names and output formats changed: **read [docs/V3_MIGRATION.md](../V3_MIGRATION.md)
 before you upgrade scripts.**
 
 ### Changed in 3.0.0
@@ -234,7 +234,7 @@ before you upgrade scripts.**
 * A Python package, `mwa-giant-squid` (`import mwa_giant_squid`), built from the same code, with type stubs. It
   installs the `giant-squid` command, which is the Rust program run inside the module, so it is the same
   program as the Rust one (the same commands, options, help, messages and exit codes). See
-  [docs/PYTHON.md](docs/PYTHON.md). The wheels are attached to each GitHub release.
+  [docs/PYTHON.md](../PYTHON.md). The wheels are attached to each GitHub release.
 
 * `download` without `--keep-tar` (stream untar) now resumes. A retry after a failed attempt (for example, a
   dropped connection) continues from where the attempt stopped. A new run of the same command continues from the
@@ -319,9 +319,9 @@ before you upgrade scripts.**
 * Tests moved into their own module: a module that has tests is a folder with `mod.rs` (the code) and `tests.rs`
   (the tests).
 * A test suite that runs offline against a mock MWA ASVO server (recorded responses are replayed), so that no
-  test submits or cancels a job or downloads data. See [docs/TESTING.md](docs/TESTING.md).
+  test submits or cancels a job or downloads data. See [docs/TESTING.md](TESTING.md).
 * Tests that keep decisions from being undone by accident: only parameters of the API schema are sent, only
-  end-user endpoints are called. See [docs/TESTING.md](docs/TESTING.md).
+  end-user endpoints are called. See [docs/TESTING.md](TESTING.md).
 * `tools/run_live_tests.sh` runs the opt-in live tests against the MWA ASVO test server.
 * CI checks that the generated API types and the Python type stubs are up to date, builds and tests the Python
   package on Linux and macOS, and attaches the wheels to releases.

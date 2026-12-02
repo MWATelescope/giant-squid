@@ -5,7 +5,7 @@ This page lists the changes in 3.0.0 to the `mwa_giant_squid` Rust library and t
 
 More detail:
 
-- The Rust library: the [README](../README.md#using-giant-squid-as-a-rust-library) and the API documentation of the
+- The Rust library: the [README](../README.md#using-giant-squid-as-a-library) and the API documentation of the
   crate.
 - The Python module: [PYTHON.md](PYTHON.md) and the API reference, <https://mwatelescope.github.io/giant-squid/>.
 
@@ -159,7 +159,7 @@ OpenAPI specification that the library was generated from. `giant-squid --versio
 - manta-ray-client CSV files: `MwaAsvoClient::submit_csv_file`, which reads a file and returns the
   `JobSubmittedResponse` of each job, `MwaAsvoClient::submit_csv_jobs`, `read_manta_ray_csv`, `parse_manta_ray_csv`
   and `CsvDefaults`. A file with no job is `CsvFileError::NoJobs`. See the
-  [README](../README.md#submitting-the-jobs-of-a-manta-ray-client-csv-file).
+  [API reference](https://docs.rs/mwa_giant_squid).
 
 ## Rust library: removed
 

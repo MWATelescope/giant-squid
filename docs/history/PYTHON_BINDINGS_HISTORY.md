@@ -2,7 +2,7 @@
 
 This is the working log of the work on the `apiv2` branch, up to October 2026,
 kept for the record. It is not current: the design in force is in
-[`docs/PYTHON_BINDINGS.md`](../PYTHON_BINDINGS.md). Names, file paths, test
+[`docs/PYTHON_BINDINGS.md`](PYTHON_BINDINGS.md). Names, file paths, test
 counts and open items below are as they were when each entry was written.
 
 # Plan: giant-squid as a Rust library and a Python library (PyO3)

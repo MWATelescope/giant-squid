@@ -2,7 +2,44 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-//! An alternative, efficient and easy-to-use interface for the MWA ASVO.
+//! The official Murchison Widefield Array All-Sky Virtual Observatory (MWA ASVO) command line client.
+//!
+//! This crate is the library of the `giant-squid` command. The MWA ASVO API (its OpenAPI
+//! schema) decides its methods, types, names and defaults. It reads no environment variable,
+//! prints nothing (it logs through the [`log`](https://docs.rs/log) crate) and returns typed
+//! errors.
+//!
+//! # Where to start
+//!
+//! - [`MwaAsvoClient`] does everything: it lists, submits, cancels, waits for and downloads
+//!   jobs. Make one from an [`MwaAsvoClientConfig`] (the host, your API key, the API timeout
+//!   and the token cache path). [`client_config_from_env`] reads the same environment
+//!   variables as the command does.
+//! - **List:** [`MwaAsvoClient::get_jobs`] with a [`JobsFilter`]. It returns an
+//!   [`MwaAsvoJobVec`] of [`MwaAsvoJob`].
+//! - **Submit:** [`MwaAsvoClient::submit_download_job`],
+//!   [`MwaAsvoClient::submit_preprocess_job`] (conversion and imaging) and
+//!   [`MwaAsvoClient::submit_image_from_job`]. The request bodies and their checks are in
+//!   [`mwa_asvo::api::job_params`], and the schema's types are in
+//!   [`mwa_asvo::api::openapi`].
+//! - **Manta-ray-client CSV files:** [`MwaAsvoClient::submit_csv_file`] reads a file, checks
+//!   every line and submits its jobs. [`read_manta_ray_csv`] and [`parse_manta_ray_csv`] read
+//!   the jobs without a client, and [`CsvDefaults`] holds the defaults of the lines.
+//! - **Wait:** [`MwaAsvoClient::wait_for_jobs`] with [`WaitOptions`].
+//! - **Cancel:** [`MwaAsvoClient::cancel_job`].
+//! - **Download:** [`MwaAsvoClient::download_job`] with [`DownloadOptions`], and an optional
+//!   [`DownloadProgress`] callback.
+//! - **Errors:** [`MwaAsvoApiError`] for MWA ASVO API calls, [`MwaAsvoError`] for downloads
+//!   and job checks, and [`ObsIdError`] for an Obs ID that is not valid.
+//!
+//! A [`MwaAsvoClient`] is `Send + Sync`: threads can share one client.
+//!
+//! The `bin` feature (on by default) builds the command line program. A program that uses
+//! only the library can turn it off with `default-features = false`.
+//!
+//! The Python package `mwa-giant-squid` has the same API with the same names.
+//! See the [README](https://github.com/MWATelescope/giant-squid#using-giant-squid-as-a-library)
+//! for examples in Rust and Python.
 
 // `#[macro_use]` here, on `mwa_asvo::api` and on `mwa_asvo::api::openapi` puts the
 // generated `cmd_help_text!` in scope in the modules declared after this one (the Python

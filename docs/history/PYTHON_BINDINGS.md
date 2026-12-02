@@ -2,9 +2,9 @@
 
 This file describes the current design and what is still open. The history
 of the work (the plans, the reviews and the decisions as they were made) is
-in [`docs/history/PYTHON_BINDINGS_HISTORY.md`](history/PYTHON_BINDINGS_HISTORY.md).
-User documentation is in [`README.md`](../README.md), [`PYTHON.md`](PYTHON.md)
-and [`V3_MIGRATION.md`](V3_MIGRATION.md); the tests are described in
+in [`docs/history/PYTHON_BINDINGS_HISTORY.md`](PYTHON_BINDINGS_HISTORY.md).
+User documentation is in [`README.md`](../../README.md), [`PYTHON.md`](../PYTHON.md)
+and [`V3_MIGRATION.md`](../V3_MIGRATION.md); the tests are described in
 [`TESTING.md`](TESTING.md).
 
 ## Layout

@@ -6,10 +6,15 @@
 [![Crates.io](https://img.shields.io/crates/v/mwa_giant_squid)](https://crates.io/crates/mwa_giant_squid)
 ![Crates.io](https://img.shields.io/crates/d/mwa_giant_squid)
 ![Crates.io](https://img.shields.io/crates/l/mwa_giant_squid)
+[![PyPI](https://img.shields.io/pypi/v/mwa-giant-squid)](https://pypi.org/project/mwa-giant-squid/)
+![Python versions](https://img.shields.io/pypi/pyversions/mwa-giant-squid)
+![PyPI downloads](https://img.shields.io/pypi/dm/mwa-giant-squid)
+[![Python docs](https://img.shields.io/badge/docs-Python%20API-blue)](https://mwatelescope.github.io/giant-squid/)
 [![docs](https://docs.rs/mwa_giant_squid/badge.svg)](https://docs.rs/crate/mwa_giant_squid/latest)
 
-The official [MWA ASVO](https://asvo.mwatelescope.org/) command line client. For general help on using
-the MWA ASVO, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/24973129/Data+Access).
+The official Murchison Widefield Array All-Sky Virtual Observatory (MWA ASVO) command line client. 
+For general help on using the [MWA ASVO](https://asvo.mwatelescope.org/) data portal, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/24973129/Data+Access).
+For general information about the MWA, please visit the [MWA website](https://www.mwatelescope.org) or the [MWA public wiki](https://mwatelescope.atlassian.net/wiki).
 
 ---
 
@@ -27,12 +32,14 @@ the MWA ASVO, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/w
   - [Differences](#differences)
 - [NOTE FOR HPC USERS](#note-for-hpc-users)
 - [Authentication](#authentication)
+  - [Session caching](#session-caching)
 - [Command Line Usage](#command-line-usage)
   - [Print help text](#print-help-text)
   - [Print the giant-squid version](#print-the-giant-squid-version)
   - [Submit MWA ASVO jobs](#submit-mwa-asvo-jobs)
-    - [A Note On Delivery Options](#a-note-on-delivery-options)    
     - [Options that every submit command has](#options-that-every-submit-command-has)
+    - [JSON output and errors](#json-output-and-errors)
+    - [A Note On Delivery Options](#a-note-on-delivery-options)
     - [Download jobs](#download-jobs)
       - [Visibility downloads](#visibility-downloads)
       - [Metadata downloads](#metadata-downloads)
@@ -54,6 +61,7 @@ the MWA ASVO, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/w
   - [Use the output of `list` as the input of other commands](#use-the-output-of-list-as-the-input-of-other-commands)
 - [Using giant-squid as a library](#using-giant-squid-as-a-library)
   - [Rust crate](#rust-crate)
+  - [Python module](#python-module)
 - [Environment Variables](#environment-variables)
 - [Background](#background)
 
@@ -1070,8 +1078,8 @@ Things to know:
 
 ## Using giant-squid as a library
 
-The `mwa_giant_squid` crate is also a Rust and Python library. The `giant-squid`
-command uses it, and your own Rust or Python programs can use it too. 
+giant-squid is also a Rust and a Python library: the `mwa_giant_squid` crate and the `mwa-giant-squid` Python
+package. The `giant-squid` command uses the library, and your own Rust or Python programs can use it too.
 
 See: [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) for detailed information.
 
@@ -1182,41 +1190,54 @@ The `examples` directory has stand-alone scripts, each for Rust (`.rs`) and Pyth
 
 The full API is on [docs.rs](https://docs.rs/mwa_giant_squid).
 
----
+### Python module
 
-### Submitting the jobs of a manta-ray-client CSV file
+The `mwa-giant-squid` package (see [Python (pip)](#python-pip)) has the same API as the Rust crate, with the same
+names. Import it as `mwa_giant_squid`. It needs Python 3.10 or later and has no Python dependencies.
 
-`MwaAsvoClient::submit_csv_file` reads a [manta-ray-client](https://github.com/MWATelescope/manta-ray-client) CSV file
-(see [Jobs from a manta-ray-client CSV file](#jobs-from-a-manta-ray-client-csv-file)), checks every line, and submits
-the jobs in the order of the file. It returns the `JobSubmittedResponse` of each job. Nothing is submitted if the file
-cannot be read, has no job, or has a bad line. A job that fails does not stop the others: the error,
-`CsvSubmitError::Failed`, has the replies of the jobs that were submitted and the jobs that were not.
+- The module has type information (`.pyi` stubs and `py.typed`).
+- `MwaAsvoClient` can be shared by several threads. A download releases the GIL.
+- Errors are exceptions: `MwaAsvoApiError` for API calls, `MwaAsvoError` for downloads and job checks, and a
+  subclass for each Rust variant.
+- `MwaAsvoClientConfig` reads no environment variable. `client_config_from_env()` reads them as the
+  `giant-squid` command does.
+- There is no `async` API. Use `asyncio.to_thread` or a thread pool.
 
-```rust
-use std::path::Path;
+An example (set `MWA_ASVO_API_KEY` first, see [Authentication](#authentication)):
 
-use mwa_giant_squid::{MwaAsvoClient, CsvDefaults, CsvSubmitError};
+```python
+from pathlib import Path
 
-fn submit(client: &MwaAsvoClient) -> Result<(), CsvSubmitError> {
-    // `CsvDefaults::from_env()` gives the defaults of the `giant-squid` command.
-    // `CsvDefaults::default()` leaves the defaults of the MWA ASVO.
-    let replies = client.submit_csv_file(Path::new("jobs.csv"), &CsvDefaults::default())?;
-    for reply in replies {
-        println!("Submitted Job ID {}", reply.job_id);
-    }
-    Ok(())
-}
+import mwa_giant_squid as gs
+
+OBS_ID = 1_065_880_128
+DAYS = 7  # 1 to 30
+DOWNLOAD_DIR = Path(".")  # must exist; the files go in DOWNLOAD_DIR/<job_id>
+
+client = gs.MwaAsvoClient(gs.client_config_from_env())
+
+# List the completed jobs of the past 7 days.
+for job in client.get_jobs(gs.JobsFilter(days=DAYS, job_states=[gs.JobState.Completed])):
+    print(job.job_id, job.obs_id, job.job_state)
+
+# Submit a download job. `download_params` has the MWA ASVO API's defaults.
+reply = client.submit_download_job(gs.download_params(OBS_ID))
+
+# Wait for it, as `giant-squid wait` does, then download it.
+client.wait_for_jobs([reply.job_id])
+client.download_job(reply.job_id, gs.DownloadOptions(DOWNLOAD_DIR))
 ```
 
-`read_manta_ray_csv` reads the jobs of a file without a client (it refuses a file with no job, as `submit_csv_file`
-does), and `parse_manta_ray_csv` reads the text of a file. `MwaAsvoClient::submit_csv_jobs` submits the jobs that they
-return, with a function that is called for each job when its request is done. Its error, `CsvJobsFailed`, has the
-replies of the jobs that were submitted and the jobs that were not.
+The `examples` directory has the same steps as stand-alone Python scripts (see above). For every class, method
+and argument, see [docs/PYTHON.md](docs/PYTHON.md) and the
+[API reference](https://mwatelescope.github.io/giant-squid/).
+
+---
 
 ## Environment Variables
 
-These variables are read by the `giant-squid` command, not by the
-[Rust library](#using-giant-squid-as-a-rust-library).
+These variables are read by the `giant-squid` command. The [Rust and Python libraries](#using-giant-squid-as-a-library)
+do not read them unless your program asks (for example, `client_config_from_env()` in Python).
 
 | Variable | Description | Default |
 |---|---|---|
