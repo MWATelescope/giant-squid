@@ -3,8 +3,11 @@ permissions:
   contents: read
 
 # Build the Python API documentation with pdoc (tools/generate_python_docs.sh) and publish it to GitHub Pages:
-# https://mwatelescope.github.io/giant-squid/. It runs for a release tag, so the pages are for the latest release, and
-# by hand from the Actions tab. The repository's Pages source must be "GitHub Actions".
+#   https://mwatelescope.github.io/giant-squid/                      a landing page (docs/site/index.html) that links to
+#                                                                    the Python docs and to the Rust docs on docs.rs
+#   https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html  the Python docs
+# It runs for a release tag, so the pages are for the latest release, and by hand from the Actions tab. The
+# repository's Pages source must be "GitHub Actions".
 
 on:
   push:

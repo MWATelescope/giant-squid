@@ -23,6 +23,7 @@ exclude = [
     "tests/python/*",
     "docs/PYTHON.md",
     "docs/history/",
+    "docs/site/",
     "mwa_giant_squid.pyi",
     "pyproject.toml",
     "tools/generate_python_docs.py",

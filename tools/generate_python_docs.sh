@@ -9,7 +9,8 @@
 #
 # The default output directory is target/python-docs. The docs are made from an importable copy of the stub, which
 # tools/generate_python_docs.py writes; it reads the enum values from the built module, so build it first (uv sync).
-# The .github/workflows/python-docs.yaml workflow publishes the result to GitHub Pages.
+# The .github/workflows/python-docs.yaml workflow publishes the result to GitHub Pages. The result has the Python docs
+# (mwa_giant_squid.html) and the landing page of the site (index.html, from docs/site/index.html).
 #
 # The pdoc version is pinned, because a new version can change the pages; change it here only.
 set -euo pipefail
@@ -19,6 +20,8 @@ DEFAULT_OUTPUT_DIR="target/python-docs"
 STUB_FILE="mwa_giant_squid.pyi"
 # The copy must have the name of the module, so that the pages do too.
 MODULE_FILE="mwa_giant_squid.py"
+# The landing page of the site: it links to the Python docs and to the Rust docs (on docs.rs).
+LANDING_PAGE="docs/site/index.html"
 
 cd "$(dirname "$0")/.."
 output_dir="${1:-${DEFAULT_OUTPUT_DIR}}"
@@ -32,3 +35,7 @@ uv run --no-sync python tools/generate_python_docs.py "${STUB_FILE}" "${work_dir
 rm -rf "${output_dir}"
 uvx --from "pdoc==${PDOC_VERSION}" pdoc --docformat google --no-show-source \
     --output-directory "${output_dir}" "${work_dir}/${MODULE_FILE}"
+
+# The landing page of the site replaces the index.html of pdoc, which only redirects to the Python docs. The Python docs
+# stay at ${output_dir}/mwa_giant_squid.html.
+cp "${LANDING_PAGE}" "${output_dir}/index.html"

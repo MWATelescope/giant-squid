@@ -9,7 +9,7 @@
 [![PyPI](https://img.shields.io/pypi/v/mwa-giant-squid)](https://pypi.org/project/mwa-giant-squid/)
 ![Python versions](https://img.shields.io/pypi/pyversions/mwa-giant-squid)
 ![PyPI downloads](https://img.shields.io/pypi/dm/mwa-giant-squid)
-[![Python docs](https://img.shields.io/badge/docs-Python%20API-blue)](https://mwatelescope.github.io/giant-squid/)
+[![Python docs](https://img.shields.io/badge/docs-Python%20API-blue)](https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html)
 [![docs](https://docs.rs/mwa_giant_squid/badge.svg)](https://docs.rs/crate/mwa_giant_squid/latest)
 
 The official Murchison Widefield Array All-Sky Virtual Observatory (MWA ASVO) command line client. 
@@ -1230,7 +1230,7 @@ client.download_job(reply.job_id, gs.DownloadOptions(DOWNLOAD_DIR))
 
 The `examples` directory has the same steps as stand-alone Python scripts (see above). For every class, method
 and argument, see [docs/PYTHON.md](docs/PYTHON.md) and the
-[API reference](https://mwatelescope.github.io/giant-squid/).
+[API reference](https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html).
 
 ---
 

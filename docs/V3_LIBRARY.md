@@ -7,7 +7,7 @@ More detail:
 
 - The Rust library: the [README](../README.md#using-giant-squid-as-a-library) and the API documentation of the
   crate.
-- The Python module: [PYTHON.md](PYTHON.md) and the API reference, <https://mwatelescope.github.io/giant-squid/>.
+- The Python module: [PYTHON.md](PYTHON.md) and the API reference, <https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html>.
 
 The library uses version 2 of the MWA ASVO API (2.9.0, OpenAPI 3.1.0). Its methods, types, names, defaults and limits
 come from the API's OpenAPI schema.
@@ -192,7 +192,7 @@ OpenAPI specification that the library was generated from. `giant-squid --versio
 
 3.0.0 adds a Python package, `mwa-giant-squid` (`import mwa_giant_squid`), built from the same code, with type stubs.
 The wheels are attached to each GitHub release. The API reference is generated with pdoc and published to GitHub
-Pages, <https://mwatelescope.github.io/giant-squid/>. See [PYTHON.md](PYTHON.md).
+Pages, <https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html>. See [PYTHON.md](PYTHON.md).
 
 The package installs the `giant-squid` command. It is the Rust program, run inside the module, so it is the same
 program as the Rust one: the same commands, options, help, messages and exit codes.
