@@ -8,7 +8,7 @@
 ![Crates.io](https://img.shields.io/crates/l/mwa_giant_squid)
 [![docs](https://docs.rs/mwa_giant_squid/badge.svg)](https://docs.rs/crate/mwa_giant_squid/latest)
 
-An alternative [MWA ASVO](https://asvo.mwatelescope.org/) client. For general help on using
+The official [MWA ASVO](https://asvo.mwatelescope.org/) command line client. For general help on using
 the MWA ASVO, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/24973129/Data+Access).
 
 ---
@@ -18,11 +18,34 @@ giant-squid 3.0.0 uses version 2 of the MWA ASVO API, and some options, defaults
 changed. See [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md) for what to change in your commands and
 scripts, and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) for the changes to the Rust library and the Python API.
 
+## Migrating from manta-ray-client
+
+Early 2027, the `manta-ray-client` will be retired and will no longer function. Users are encouraged to migrate 
+to `giant-squid` as it has better support and more features. See: [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) and [docs/PYTHON.md](docs/PYTHON.md)
+
+### Key Benefits
+
+- Programatic control: You can use `giant-squid` as a Rust or Python library so your scripts no longer need to call the CLI.
+- Stream untar: By default it writes files as they arrive. It does not download a large tar file (over 100 GiB) and then untar it. This saves disk space and a costly I/O step.
+- Resume: Interrupted or failed downloads continue where they stopped. Complete files are not downloaded again.
+- No CSV file needed: You submit jobs with command-line arguments.
+- ID files: Commands that take Obs IDs or Job IDs also accept text files.
+- Pipes: the output of one command (with the `--ids` argument) can be piped as input to another command.  E.g. this will download any jobs which are completed: `giant-squid list --ids --job-states completed | target/release/giant-squid download -d /tmp -`.
+- Consistent JSON output using `--json` from job listing and submitting commands to make it easily machine readable.
+
+### Differences
+
+`giant-squid` works differently to `manta-ray-client`, in that you submit jobs via a command line
+with all the options for your jobs, and as the last argument, you pass the obs_ids or a file
+containing obs_ids. `manta-ray-client` by contrast uses a CSV file containing every job and
+all the job's parameters. To help ease the migration, `giant-squid` will provide a `submit-csv`
+command which allows users to reuse their existing `manta-ray-client` CSV files.
+
 ---
 ## NOTE FOR HPC USERS
 
 Please read [this wiki article](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/65405030/MWA+ASVO+Use+with+HPC+Systems)
-if you are running giant-squid on HPC systems.
+if you are running `giant-squid` on HPC systems.
 
 ---
 
@@ -108,7 +131,7 @@ environment variable before running any commands:
 read -rs -p "MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY
 ```
 
-(This is bash. In zsh: `read -rs "?MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY`.)
+(This is bash. In zsh: `read -rs "?MWA ASVO API key: " MWA_ASVO_API_KEY && export MWA_ASVO_API_KEY`.).
 
 Do not type the key into a command, for example `export MWA_ASVO_API_KEY=...` or
 `MWA_ASVO_API_KEY=... giant-squid list`: the shell saves the command, with the key in it, in its history file.
