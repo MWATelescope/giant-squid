@@ -43,7 +43,6 @@ The changes to the Rust library and the Python module are in
 7. If a script relies on `giant-squid list` (or `wait`, or `download`) seeing
    **jobs older than 30 days**, change it: see
    [Listing jobs](#listing-jobs-list).
-
 8. If a script uses **`-f` or `-t` with `submit-volt`**, or **`-n` with `list`
    or `wait`**, change it: see [Short flags](#short-flags).
 9. If a script expects the files of **`download`** in the download directory

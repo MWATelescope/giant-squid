@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## 3.0.0 - 2026-10-??
+## 3.0.0 - 2026-12-02
 
 giant-squid 3.0.0 uses version 2 of the MWA ASVO API. Several defaults, option names and output formats changed:
 **read [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md) before you upgrade scripts.** The changes to the Rust library and
@@ -100,8 +100,6 @@ the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
 * The short flags `-f` and `-t` of `submit-volt`, and `-n` of `list` and `wait`. See [Short flags][m-short].
 * Library: `AsvoError::Expired`, `Obsid::from_string`, the `built_info` module and `AsvoJobMap`. See
   [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#rust-library-removed).
-
-The entries of the development of 3.0.0, as they were written, are in [docs/history/CHANGELOG_3.0.0_DEVELOPMENT.md](docs/history/CHANGELOG_3.0.0_DEVELOPMENT.md).
 
 [m-conv]: docs/V3_MIGRATION.md#conversion-jobs-submit-preprocess
 [m-img]: docs/V3_MIGRATION.md#imaging-jobs-submit-image-and-submit-image-from-job

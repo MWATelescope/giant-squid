@@ -12,6 +12,8 @@ More detail:
 The library uses version 2 of the MWA ASVO API (2.9.0, OpenAPI 3.1.0). Its methods, types, names, defaults and limits
 come from the API's OpenAPI schema.
 
+You can browse some very simple Rust and Python examples in the `examples` directory of this repo.
+
 ## Rust library: changed
 
 ### Environment and output

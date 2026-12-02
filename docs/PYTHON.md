@@ -1,6 +1,6 @@
 # mwa-giant-squid: giant-squid for Python
 
-`mwa-giant-squid` is a Python module for the [MWA ASVO](https://asvo.mwatelescope.org/). It is the
+`mwa-giant-squid` is a new Python module for the [MWA ASVO](https://asvo.mwatelescope.org/). It is the
 [giant-squid](https://github.com/MWATelescope/giant-squid) Rust library with Python bindings. You
 can use it to list, submit, cancel and download MWA ASVO jobs from your own Python code.
 
