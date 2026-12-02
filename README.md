@@ -12,81 +12,22 @@ The official [MWA ASVO](https://asvo.mwatelescope.org/) command line client. For
 the MWA ASVO, please visit: [MWA ASVO wiki](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/24973129/Data+Access).
 
 ---
-## Upgrading from giant-squid 2.x
-
-giant-squid 3.0.0 uses version 2 of the MWA ASVO API, and some options, defaults and outputs
-changed. See [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md) for what to change in your commands and
-scripts, and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) for the changes to the Rust library and the Python API.
-
-## Migrating from manta-ray-client
-
-Early 2027, the `manta-ray-client` will be retired and will no longer function. Users are encouraged to migrate 
-to `giant-squid` as it has better support and more features. See: [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) and [docs/PYTHON.md](docs/PYTHON.md)
-
-### Key Benefits
-
-- Programatic control: You can use `giant-squid` as a Rust or Python library so your scripts no longer need to call the CLI.
-- Stream untar: By default it writes files as they arrive. It does not download a large tar file (over 100 GiB) and then untar it. This saves disk space and a costly I/O step.
-- Resume: Interrupted or failed downloads continue where they stopped. Complete files are not downloaded again.
-- No CSV file needed: You submit jobs with command-line arguments.
-- ID files: Commands that take Obs IDs or Job IDs also accept text files.
-- Pipes: the output of one command (with the `--ids` argument) can be piped as input to another command.  E.g. this will download any jobs which are completed: `giant-squid list --ids --job-states completed | target/release/giant-squid download -d /tmp -`.
-- Consistent JSON output using `--json` from job listing and submitting commands to make it easily machine readable.
-
-### Differences
-
-`giant-squid` works differently to `manta-ray-client`, in that you submit jobs via a command line
-with all the options for your jobs, and as the last argument, you pass the obs_ids or a file
-containing obs_ids. `manta-ray-client` by contrast uses a CSV file containing every job and
-all the job's parameters. To help ease the migration, `giant-squid` will provide a `submit-csv`
-command which allows users to reuse their existing `manta-ray-client` CSV files.
-
----
-## NOTE FOR HPC USERS
-
-Please read [this wiki article](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/65405030/MWA+ASVO+Use+with+HPC+Systems)
-if you are running `giant-squid` on HPC systems.
-
----
-
-`giant-squid` was originally created as a library to do MWA ASVO related tasks
-in the Haskell programming language (it is now available in Rust). However, it's not
-just a library; the `giant-squid` executable acts as an alternative to the
-[manta-ray-client](https://github.com/ICRAR/manta-ray-client) and may better
-suit users for a few reasons:
-
-1. By default, `giant-squid` _stream untars_ the downloads from MWA ASVO. In other
-   words, rather than downloading a potentially large (> 100 GiB!) tar file and
-   then untarring it yourself (thereby occupying double the space of the
-   original tar and performing a very expensive IO operation), `giant-squid` writes
-   the files as they arrive. To keep the tar file instead, use `--keep-tar`.
-
-2. `giant-squid` resumes interrupted or failed downloads, with or without
-   `--keep-tar`. If you run the download command again, it continues where it
-   stopped, and it does not download again the files that are already complete.
-   See [Resuming Interrupted Downloads](#resuming-interrupted-downloads).
-
-3. `giant-squid` does not require a CSV file to submit jobs; this is instead
-   handled by command line arguments.
-
-4. For any commands that accept Obs IDs or Job IDs, it is possible use text files
-   instead. These files are unpacked as if you had typed them out manually, and
-   each entry of the text file(s) are checked for validity (all ints; a
-   10-digit number is an Obs ID, and must be at least 1056643216); any
-   exceptions are reported and the command fails.
-
-5. One can ask `giant-squid` to print your MWA ASVO queue as JSON; this makes
-   parsing the state of your jobs in another programming language much simpler.
-
-6. By default, `giant-squid` will validate the hash of the archive. To skip this
-   check, use `--skip-hash` (see [Resuming Interrupted Downloads](#resuming-interrupted-downloads)).
-
----
 
 ## Table of Contents
 
+- [Installation](#installation)
+  - [Pre-compiled](#pre-compiled)
+  - [Python (pip)](#python-pip)
+  - [Building from crates.io](#building-from-cratesio)
+  - [Building from source](#building-from-source)
+  - [Docker](#docker)
+- [Upgrading from giant-squid 2.x](#upgrading-from-giant-squid-2x)
+- [Migrating from manta-ray-client](#migrating-from-manta-ray-client)
+  - [Key Benefits](#key-benefits)
+  - [Differences](#differences)
+- [NOTE FOR HPC USERS](#note-for-hpc-users)
 - [Authentication](#authentication)
-- [Usage](#usage)
+- [Command Line Usage](#command-line-usage)
   - [Print help text](#print-help-text)
   - [Print the giant-squid version](#print-the-giant-squid-version)
   - [Submit MWA ASVO jobs](#submit-mwa-asvo-jobs)
@@ -111,14 +52,97 @@ suit users for a few reasons:
   - [Cancel MWA ASVO jobs](#cancel-mwa-asvo-jobs)
   - [Download MWA ASVO jobs](#download-mwa-asvo-jobs)
   - [Use the output of `list` as the input of other commands](#use-the-output-of-list-as-the-input-of-other-commands)
-- [Installation](#installation)
-  - [Pre-compiled](#pre-compiled)
-  - [Building from crates.io](#building-from-cratesio)
-  - [Building from source](#building-from-source)
-- [Docker](#docker)
-- [Using giant-squid as a Rust library](#using-giant-squid-as-a-rust-library)
+- [Using giant-squid as a library](#using-giant-squid-as-a-library)
+  - [Rust crate](#rust-crate)
 - [Environment Variables](#environment-variables)
 - [Background](#background)
+
+---
+
+## Installation
+
+### Pre-compiled
+
+Have a look at the [GitHub releases page](https://github.com/MWATelescope/giant-squid/releases).
+
+### Python (pip)
+
+- Run `pip install mwa-giant-squid`
+
+  - This installs the `giant-squid` command, which is this Rust program run inside the
+    `mwa_giant_squid` Python module, and the Python library module. See [docs/PYTHON.md](docs/PYTHON.md), [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
+
+### Building from crates.io
+
+- Install [Rust](https://www.rust-lang.org/tools/install)
+
+- Run `cargo install mwa_giant_squid`
+
+  - The final executable will be at `~/.cargo/bin/giant-squid`
+
+  - This destination can be configured with the `CARGO_HOME` environment
+    variable.
+
+### Building from source
+
+- Install [Rust](https://www.rust-lang.org/tools/install)
+
+- Clone this repo and `cd` into it
+
+  `git clone https://github.com/MWATelescope/giant-squid && cd giant-squid`
+
+- Run `cargo install --path .`
+
+  - The final executable will be at `~/.cargo/bin/giant-squid`
+
+  - This destination can be configured with the `CARGO_HOME` environment
+    variable.
+
+### Docker
+
+You can run giant-squid using docker
+
+```bash
+docker run mwatelescope/giant-squid:latest --help
+```
+
+---
+
+## Upgrading from giant-squid 2.x
+
+giant-squid 3.0.0 uses version 2 of the MWA ASVO API, and some options, defaults and outputs
+changed. See [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md) for what to change in your commands and
+scripts, and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) for the changes to the Rust library and the Python API.
+
+## Migrating from manta-ray-client
+
+Early 2027, the [manta-ray-client](https://github.com/MWATelescope/manta-ray-client) will be retired and will no longer function. Users are encouraged to migrate 
+to `giant-squid` as it has better support and more features. See: [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) and [docs/PYTHON.md](docs/PYTHON.md)
+
+### Key Benefits
+
+- Programatic control: You can use `giant-squid` as a Rust or Python library so your scripts no longer need to call the CLI.
+- Stream untar: By default it writes files as they arrive. It does not download a large tar file (over 100 GiB) and then untar it. This saves disk space and a costly I/O step.
+- Resume: Interrupted or failed downloads continue where they stopped. Complete files are not downloaded again.
+- No CSV file needed: You submit jobs with command-line arguments.
+- ID files: Commands that take Obs IDs or Job IDs also accept text files.
+- Pipes: the output of one command (with the `--ids` argument) can be piped as input to another command.  E.g. this will download any jobs which are completed: `giant-squid list --ids --job-states completed | target/release/giant-squid download -d /tmp -`.
+- Consistent JSON output using `--json` from job listing and submitting commands to make it easily machine readable.
+
+### Differences
+
+`giant-squid` works differently to `manta-ray-client`, in that you submit jobs via a command line
+with all the options for your jobs, and as the last argument, you pass the obs_ids or a file
+containing obs_ids. `manta-ray-client` by contrast uses a CSV file containing every job and
+all the job's parameters. To help ease the migration, `giant-squid` will provide a `submit-csv`
+command which allows users to reuse their existing `manta-ray-client` CSV files.
+
+---
+
+## NOTE FOR HPC USERS
+
+Please read [this wiki article](https://mwatelescope.atlassian.net/wiki/spaces/MP/pages/65405030/MWA+ASVO+Use+with+HPC+Systems)
+if you are running `giant-squid` on HPC systems.
 
 ---
 
@@ -162,7 +186,7 @@ just log in again using your API key.
 
 ---
 
-## Usage
+## Command Line Usage
 
 ### Print help text
 
@@ -227,7 +251,7 @@ if any failed.
 | `-w`, `--wait` | Do not exit until the jobs are ready for download |
 | `-n`, `--dry-run` | Do not submit. Print the request that would be sent for each Obs ID |
 | `-j`, `--json` | Print the MWA ASVO's reply for each submitted job as one line of JSON on standard output. See [JSON output and errors](#json-output-and-errors) |
-| `-v`, `--verbosity` | Show more log messages. Repeat it for more. Cannot be used with `--json` |
+| `-v`, `--verbosity` | Show more log messages. Repeat it for more: e.g. `-vv`. Cannot be used with `--json` |
 
 #### Sending `null`
 
@@ -1042,61 +1066,17 @@ Things to know:
   the default of `list`. A job that `list --date-from` shows from an earlier date is not found by its Obs ID. `download`
   of a Job ID finds a job of any age.
 
-## Installation
-
-### Pre-compiled
-
-Have a look at the [GitHub releases page](https://github.com/MWATelescope/giant-squid/releases).
-
-### Python (pip)
-
-- Run `pip install mwa-giant-squid`
-
-  - This installs the `giant-squid` command, which is this Rust program run inside the
-    `mwa_giant_squid` Python module, and the module. See [docs/PYTHON.md](docs/PYTHON.md).
-
-### Building from crates.io
-
-- Install [Rust](https://www.rust-lang.org/tools/install)
-
-- Run `cargo install mwa_giant_squid`
-
-  - The final executable will be at `~/.cargo/bin/giant-squid`
-
-  - This destination can be configured with the `CARGO_HOME` environment
-    variable.
-
-### Building from source
-
-- Install [Rust](https://www.rust-lang.org/tools/install)
-
-- Clone this repo and `cd` into it
-
-  `git clone https://github.com/MWATelescope/giant-squid && cd giant-squid`
-
-- Run `cargo install --path .`
-
-  - The final executable will be at `~/.cargo/bin/giant-squid`
-
-  - This destination can be configured with the `CARGO_HOME` environment
-    variable.
-
 ---
 
-## Docker
+## Using giant-squid as a library
 
-You can run giant-squid using docker
+The `mwa_giant_squid` crate is also a Rust and Python library. The `giant-squid`
+command uses it, and your own Rust or Python programs can use it too. 
 
-```bash
-docker run mwatelescope/giant-squid:latest --help
-```
+See: [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md) for detailed information.
 
----
-
-## Using giant-squid as a Rust library
-
-The `mwa_giant_squid` crate is also a Rust library. The `giant-squid`
-command uses it, and your own Rust programs can use it too. The library:
+### Rust crate
+The Rust crate / library:
 
 - reads no environment variables. Your program gives it the host, API key,
   timeout and token cache path in an `MwaAsvoClientConfig`.

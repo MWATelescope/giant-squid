@@ -32,6 +32,8 @@ the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
 
 ### Added in 3.0.0
 
+* A Python package, `mwa-giant-squid`, with the API of the library and the `giant-squid` command. See
+  [docs/PYTHON.md](docs/PYTHON.md) and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#python-module).
 * `submit-download` (`sd`) submits every kind of download job, and `submit-preprocess` (`sp`) a conversion job. See
   [Other submit commands][m-submit].
 * `submit-csv` (`scsv`) submits the jobs of a manta-ray-client CSV file. See the
@@ -49,12 +51,10 @@ the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
   the MWA ASVO API version. Each option that can be `null` takes the word `null`. See [Option values][m-values].
 * `--multiscale-gain` on `submit-image` and `submit-image-from-job`, `multiscale_gain` on the Python imaging classes
   and as a key of a `submit-csv` imaging line (MWA ASVO API 2.9.0).
-* A Python package, `mwa-giant-squid`, with the API of the library and the `giant-squid` command. See
-  [docs/PYTHON.md](docs/PYTHON.md) and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#python-module).
 
 ### Fixed in 3.0.0
 
-* `download --keep-tar` resume sent a wrong range header. The whole file was appended to the partial file, and the
+* `download --keep-tar` resume sometimes sent a wrong range header. The whole file was appended to the partial file, and the
   SHA-1 covered only the new bytes. See [Fixes to `download`][m-fix].
 * An ID that is given twice is used once. `download` of a Job ID and of its Obs ID no longer downloads the job twice
   into the same directory, which could corrupt its files.
