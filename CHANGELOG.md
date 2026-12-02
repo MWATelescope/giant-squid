@@ -5,11 +5,125 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-# 2.5.1 - 2026-05-29
+## 3.0.0 - 2026-12-02
+
+giant-squid 3.0.0 uses version 2 of the MWA ASVO API. Several defaults, option names and output formats changed:
+**read [docs/V3_MIGRATION.md](docs/V3_MIGRATION.md) before you upgrade scripts.** The changes to the Rust library and
+the Python API are in [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md).
+
+### Changed in 3.0.0
+
+* The job options, their names, defaults and limits are the MWA ASVO API's. The defaults of conversion and imaging
+  jobs changed: see [Conversion jobs][m-conv] and [Imaging jobs][m-img].
+* `-p`/`--parameters` is gone. Each key is an option of its own, with the API's name, for example
+  `--avg-time-res 0.5`. See [No more `--parameters`][m-params].
+* `submit-image` takes Obs IDs only: image a conversion job with the new `submit-image-from-job`.
+  `-o`/`--output-mode` is required. See [Imaging jobs][m-img].
+* `download` puts the files of each job into a directory named for its Job ID (`-d /data` gives `/data/12345`). Use
+  `--no-job-subdir` for the 2.x layout. See [Downloading][m-dl].
+* The default delivery format is `tar` for every job. `submit-volt` has no delivery options. See
+  [Other submit commands][m-submit].
+* All log lines go to standard error. With `--json`, every command prints only JSON on standard output, also its
+  errors. See [Output][m-out].
+* `list`, `wait` and `download` of an Obs ID see only the past 30 days by default. `list --json` and `wait --json`
+  use the API's keys, job states and job types. See [Listing jobs][m-list] and [JSON output][m-json].
+* The submit commands, `download` and `cancel` try every ID, and exit with code 1 if any failed. `wait` and `cancel`
+  refuse an Obs ID. See [Exit codes][m-exit] and [Waiting and cancelling][m-wait].
+
+### Added in 3.0.0
+
+* A Python package, `mwa-giant-squid`, with the API of the library and the `giant-squid` command. See
+  [docs/PYTHON.md](docs/PYTHON.md) and [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#python-module).
+* `submit-download` (`sd`) submits every kind of download job, and `submit-preprocess` (`sp`) a conversion job. See
+  [Other submit commands][m-submit].
+* `submit-csv` (`scsv`) submits the jobs of a manta-ray-client CSV file. See the
+  [README](README.md#jobs-from-a-manta-ray-client-csv-file).
+* `download` without `--keep-tar` resumes. `download` retries a failed transfer for `GIANT_SQUID_DOWNLOAD_RETRY_SECS`
+  (default 900 s). See [Downloading][m-dl].
+* `list` and `wait` show a completed job as `completed (ready)` or `completed (expired)`. `download` skips a job whose
+  links have expired (`JOB_EXPIRED`). See [Expired download links][m-exp].
+* `download`, `cancel` and `wait` read IDs from standard input when an argument is `-`, for example the output of the
+  new `list --ids`. See [Job IDs and Obs IDs][m-ids].
+* `list`: `--date-from`, `--date-to`, `--sort-by`, `--limit` (the most jobs to show), `--fields` and `--wrap`
+  (also on `wait`).
+  `--job-states` and `--job-types` replace `--states` and `--types`, which still work. See [Listing jobs][m-list].
+* `--json` on every submit command, `download` and `cancel`. `--dry-run` prints the request body. `--version` prints
+  the MWA ASVO API version. Each option that can be `null` takes the word `null`. See [Option values][m-values].
+* `--multiscale-gain` on `submit-image` and `submit-image-from-job`, `multiscale_gain` on the Python imaging classes
+  and as a key of a `submit-csv` imaging line (MWA ASVO API 2.9.0).
+
+### Fixed in 3.0.0
+
+* `download --keep-tar` resume sometimes sent a wrong range header. The whole file was appended to the partial file, and the
+  SHA-1 covered only the new bytes. See [Fixes to `download`][m-fix].
+* An ID that is given twice is used once. `download` of a Job ID and of its Obs ID no longer downloads the job twice
+  into the same directory, which could corrupt its files.
+* `download` of a DUG job, or of a Scratch job that this host cannot reach, fails with a non-zero exit code. Before,
+  it reported success.
+* `download` of a reachable Scratch job moves the files into the download directory, also across file systems.
+  Before, they went to the current directory.
+* `download` logs in and gets the job list once. Before, a long list of downloads could hit the server's limit on
+  logins.
+* `download` no longer panics on a job file with no SHA-1 hash, URL or path.
+* `--no-resume` downloads a partial file again. `--skip-hash` does not skip the check of a resumed download.
+* Negative numbers work in the `--option value` form (`--offset -1`). A pipe that closes early
+  (`giant-squid list | head -1`) no longer makes giant-squid panic.
+
+### Security in 3.0.0
+
+* A stream-untar download does not write a tar entry whose path is absolute, contains `..` or has no name. In 2.x, a
+  bad archive could overwrite any file that the user can write. See [Safety of the download directory][m-safe].
+* A stream-untar download unpacks only files and directories. It skips a link or a special file with a warning.
+* `download` does not write through a symbolic link that is in the download directory. See the
+  [README](README.md#symbolic-links-in-the-download-directory).
+* The logs show no credential, also with `-vv`: no API key, no token and no complete signed URL.
+* The text of a job, and the `Debug` text of the client and its config, show no signed URL, API key or token. See
+  [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#security).
+* The login, refresh and API requests follow a redirect only to the same host and port.
+* A client for an `http://` host warns that the API key and the session are sent in clear text.
+* A Scratch job is moved only when its path is a folder named for its Job ID.
+
+### Deprecated in 3.0.0
+
+* `submit-vis`, `submit-meta`, `submit-volt`, `submit-bf` and `submit-conv` still work, but each logs a warning. They
+  will be removed in a later release. See [Deprecated submit commands][m-depr]. NOTE: `submit-conv`'s `-p` /
+  `--parameters` option is converted to individual arguments, so it is not directly backwards compatible with
+  giant-squid <3.0.
+* `--legacy-json` of `list` and `wait` prints the 2.x JSON. It will be removed in a later release.
+
+### Removed in 3.0.0
+
+* The version 1 API client.
+* The `-p` / `--parameters` option of `submit-conv` and `submit-image`. See [No more `--parameters`][m-params].
+* The `expired` job state. The MWA ASVO API has no such state. A job whose links have expired is `completed (expired)`.
+* The `Unknown` job type. Every job has a job type.
+* The short flags `-f` and `-t` of `submit-volt`, and `-n` of `list` and `wait`. See [Short flags][m-short].
+* Library: `AsvoError::Expired`, `Obsid::from_string`, the `built_info` module and `AsvoJobMap`. See
+  [docs/V3_LIBRARY.md](docs/V3_LIBRARY.md#rust-library-removed).
+
+[m-conv]: docs/V3_MIGRATION.md#conversion-jobs-submit-preprocess
+[m-img]: docs/V3_MIGRATION.md#imaging-jobs-submit-image-and-submit-image-from-job
+[m-params]: docs/V3_MIGRATION.md#no-more--p----parameters
+[m-values]: docs/V3_MIGRATION.md#option-values-and-help
+[m-submit]: docs/V3_MIGRATION.md#other-submit-commands
+[m-depr]: docs/V3_MIGRATION.md#deprecated-submit-commands
+[m-out]: docs/V3_MIGRATION.md#output-logs-go-to-stderr
+[m-exit]: docs/V3_MIGRATION.md#messages-errors-and-exit-codes
+[m-list]: docs/V3_MIGRATION.md#listing-jobs-list
+[m-wait]: docs/V3_MIGRATION.md#waiting-and-cancelling-wait-cancel
+[m-json]: docs/V3_MIGRATION.md#json-output-list---json-wait---json
+[m-dl]: docs/V3_MIGRATION.md#downloading-download
+[m-exp]: docs/V3_MIGRATION.md#expired-download-links
+[m-fix]: docs/V3_MIGRATION.md#fixes-to-download
+[m-safe]: docs/V3_MIGRATION.md#safety-of-the-download-directory
+[m-ids]: docs/V3_MIGRATION.md#job-ids-and-obs-ids
+[m-short]: docs/V3_MIGRATION.md#short-flags
+
+## 2.5.1 - 2026-05-29
 
 * Better error handling when MWA ASVO download has expired (and other 40X http status error codes).
 
-# 2.5.0 - 2026-05-05
+## 2.5.0 - 2026-05-05
 
 ### Changed in 2.5.0
 
@@ -22,7 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * Fixed divide by zero error when downloading a very small file over a very fast link.
 
-# 2.4.0 - 2026-02-26
+## 2.4.0 - 2026-02-26
 
 ### Changed in 2.4.0
 

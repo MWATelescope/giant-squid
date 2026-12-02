@@ -1,2 +1,19 @@
 /target/
 .envrc
+
+# Python
+.venv/
+__pycache__/
+*.so
+/dist/
+
+# Working files
+g.patch
+
+# Coverage reports (tools/coverage.sh, and CI), and the raw profiles that an
+# instrumented binary writes when it runs outside the script
+/coverage/
+*.profraw
+
+# Claude Code local settings
+.claude/

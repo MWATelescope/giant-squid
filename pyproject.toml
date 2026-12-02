@@ -1,0 +1,89 @@
+# The Python package `mwa-giant-squid` (`import mwa_giant_squid`), built from
+# this crate's "python" feature by maturin. See docs/history/PYTHON_BINDINGS.md.
+#
+#   uv sync                 # build the module and install it, with the dev tools
+#   uv run pytest           # run the Python tests
+#   maturin build --release # build a wheel
+
+[project]
+name = "mwa-giant-squid"
+description = "Python bindings for giant-squid, a client for the MWA ASVO"
+dynamic = ["version"]
+readme = "docs/PYTHON.md"
+requires-python = ">=3.10"
+license = "MPL-2.0"
+keywords = ["MWA", "MWA ASVO", "radioastronomy"]
+authors = [
+  { name = "Greg Sleap", email = "greg.sleap@curtin.edu.au" },
+  { name = "Dev Null", email = "dev.null@curtin.edu.au" },
+  { name = "Christopher H. Jordan", email = "christopherjordan87@gmail.com" },
+  { name = "Harrison Barlow", email = "harrison.barlow@curtin.edu.au" },
+]
+maintainers = [{ name = "Greg Sleap", email = "greg.sleap@curtin.edu.au" }]
+classifiers = [
+  "Intended Audience :: Science/Research",
+  "Topic :: Scientific/Engineering :: Astronomy",
+  "Programming Language :: Rust",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+dependencies = []
+
+[project.scripts]
+# The Rust `giant-squid` program, run inside the module (see mwa_giant_squid_cli/__init__.py).
+giant-squid = "mwa_giant_squid_cli:main"
+
+[dependency-groups]
+dev = ["pytest", "pytest-httpserver", "ruff", "ty"]
+
+[project.urls]
+"Homepage" = "https://github.com/MWATelescope/giant-squid"
+"Documentation" = "https://mwatelescope.github.io/giant-squid/mwa_giant_squid.html"
+"Bug Reports" = "https://github.com/MWATelescope/giant-squid/issues"
+"Source" = "https://github.com/MWATelescope/giant-squid"
+
+[build-system]
+requires = ["maturin>=1.9.4,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+module-name = "mwa_giant_squid"
+# The command line program, which the wheel installs as the `giant-squid` command.
+python-packages = ["mwa_giant_squid_cli"]
+# The crate on crates.io leaves out the Python files (see `exclude` in Cargo.toml), and maturin builds the sdist from
+# that package list. The type stub is added back, so that a wheel built from the sdist has it.
+include = [{ path = "mwa_giant_squid.pyi", format = "sdist" }]
+bindings = "pyo3"
+# The "python" feature includes the "bin" feature (the CLI), because the module
+# runs the `giant-squid` command. Nothing else is on by default.
+no-default-features = true
+features = ["python"]
+# Unwinds on panic, so a Rust panic is a Python exception (see Cargo.toml).
+profile = "release-python"
+# Editable installs (`uv sync`, `maturin develop`) use the dev profile, which
+# builds much faster. The dev profile also unwinds on panic.
+editable-profile = "dev"
+locked = true
+strip = true
+
+[tool.uv]
+# Rebuild the module when the Rust code changes.
+cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "**/*.rs" }]
+# delay updates to dependencies for N days (from upload of the package) to protect against supply chain attacks.
+exclude-newer = "3 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint.per-file-ignores]
+# The generated stub writes a default such as `Delivery.Acacia` in the submit methods of `MwaAsvoClient`, and the
+# enum classes come later in the file. A stub may refer to a name that is defined later, but ruff checks a default
+# as it does code.
+"mwa_giant_squid.pyi" = ["F821"]

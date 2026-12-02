@@ -1,0 +1,50 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+"""Submit a download job (visibility, metadata, voltage or beamformer) for one observation with the mwa_giant_squid module. The Rust twin is `submit_download.rs`.
+
+```text
+python examples/submit_download.py
+```
+
+Set ``MWA_ASVO_API_KEY`` in the environment (the key is a secret, so it is not a constant). Set
+``MWA_ASVO_HOST`` to use a server other than the production MWA ASVO, for example
+``https://test-asvo.mwatelescope.org``. If ``HOME`` is set, the session is cached in the token file that
+giant-squid and mwa-cli share.
+"""
+
+import os
+
+import mwa_giant_squid as gs
+
+# The observation to submit the job for.
+OBS_ID = 1_065_880_128
+
+
+def make_client() -> gs.MwaAsvoClient:
+    """Make a client from the environment.
+
+    The module reads no environment variables, so this program (the caller) reads them. If ``HOME`` is set, the
+    session is cached in the token file that giant-squid and mwa-cli share.
+    """
+    api_key = os.environ.get(gs.ENV_MWA_ASVO_API_KEY)
+    if api_key is None:
+        raise SystemExit(f"Error: {gs.ENV_MWA_ASVO_API_KEY} is not set")
+    host = os.environ.get(gs.ENV_MWA_ASVO_HOST, gs.DEFAULT_MWA_ASVO_HOST)
+    home = os.environ.get(gs.ENV_HOME)
+    token_cache_path = gs.default_token_cache_path(home) if home is not None else None
+    return gs.MwaAsvoClient(gs.MwaAsvoClientConfig(host, api_key, token_cache_path=token_cache_path))
+
+
+def main() -> None:
+    """Submit the job, and print its Job ID. The job has the defaults of the MWA ASVO."""
+    client = make_client()
+
+    reply = client.submit_download_job(gs.download_params(OBS_ID))
+
+    print(f"Submitted Job ID {reply.job_id}: {reply.message}")
+
+
+if __name__ == "__main__":
+    main()

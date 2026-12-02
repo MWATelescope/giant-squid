@@ -13,18 +13,59 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  build-linux-x86_64-release:
-    name: Build release for Linux x86_64
+  # Stop before anything is built if the tag is not the version in Cargo.toml (the Python package takes its version
+  # from Cargo.toml too). `cargo build --locked` in the later jobs fails if Cargo.lock has another version.
+  check-version:
+    name: Check that the tag is the version of the crate
     runs-on: ubuntu-latest
 
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
+
+    - name: Compare the tag with Cargo.toml
+      env:
+        TAG: ${{ github.ref_name }}
+      run: |
+        cargo_version="$(grep -m1 '^version' Cargo.toml | sed 's|.*"\(.*\)"|\1|')"
+        if [[ "${TAG}" != "v${cargo_version}" ]]; then
+          echo "::error::The tag ${TAG} is not the version in Cargo.toml (v${cargo_version})."
+          exit 1
+        fi
+
+  # The tests of the commit that is released, run again here: a release cannot be taken back from crates.io.
+  test:
+    name: Run the tests
+    runs-on: ubuntu-latest
+    needs: [check-version]
+
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+
+    - name: Install Rust, stable minimal toolchain
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
+
+    - name: Run tests
+      run: cargo test --locked
+
+  build-linux-x86_64-release:
+    name: Build release for Linux x86_64
+    runs-on: ubuntu-latest
+    needs: [check-version]
+
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
     - name: Install Rust, stable minimal toolchain
-      uses: dtolnay/rust-toolchain@stable      
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
 
     - name: Build
       run: .github/workflows/build.sh
@@ -36,43 +77,21 @@ jobs:
         path: "*.tar.gz"
         if-no-files-found: error
 
-  # build-linux-arm64-release:
-  #   name: Build release for Linux arm64
-  #   runs-on: ubuntu-22.04-arm
-
-  #   steps:
-  #   - name: Checkout sources
-  #     uses: actions/checkout@v6
-  #     with:
-  #       fetch-depth: 0
-
-  #   - name: Install Rust, stable minimal toolchain
-  #     uses: dtolnay/rust-toolchain@v1
-  #     with:          
-  #       toolchain: stable
-
-  #   - name: Build
-  #     run: .github/workflows/build.sh
-
-  #   - name: Upload tarball
-  #     uses: actions/upload-artifact@v4
-  #     with:
-  #       name: linux_arm64.tar.gz
-  #       path: "*.tar.gz"
-  #       if-no-files-found: error        
-
   build-macos-x86_64-release:
     name: Build release for MacOS x86_64
     runs-on: macos-15-intel
+    needs: [check-version]
 
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
     - name: Install Rust, stable minimal toolchain
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
 
     - name: Build
       run: .github/workflows/build.sh
@@ -87,15 +106,18 @@ jobs:
   build-macos-arm64-release:
     name: Build release for MacOS arm64
     runs-on: macos-15
+    needs: [check-version]
 
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
     - name: Install Rust, stable minimal toolchain
-      uses: dtolnay/rust-toolchain@stable
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
 
     - name: Build
       run: .github/workflows/build.sh
@@ -107,10 +129,116 @@ jobs:
         path: "*.tar.gz"
         if-no-files-found: error
 
+  # The Python wheels (mwa-giant-squid), built as in python.yaml. They are attached to the GitHub release and
+  # published to PyPI by `publish-pypi`.
+  build-python-wheels:
+    name: Build Python wheel for ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    needs: [check-version]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macOS-15-intel, macOS-15]
+
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+
+    # On Linux this runs in a manylinux container, so the wheel installs on older systems (many HPC systems).
+    - name: Build the wheel
+      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+      with:
+        command: build
+        args: --release --locked --out dist
+        manylinux: auto
+
+    - name: Upload the wheel
+      uses: actions/upload-artifact@v7
+      with:
+        name: wheel-${{ matrix.os }}
+        path: dist/*.whl
+        if-no-files-found: error
+
+  # The Python source distribution, built as in python.yaml. It is published to PyPI by `publish-pypi`.
+  build-python-sdist:
+    name: Build Python source distribution
+    runs-on: ubuntu-latest
+    needs: [check-version]
+
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+
+    - name: Build the sdist
+      uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+      with:
+        command: sdist
+        args: --out dist
+
+    - name: Upload the sdist
+      uses: actions/upload-artifact@v7
+      with:
+        name: sdist
+        path: dist/*.tar.gz
+        if-no-files-found: error
+
+  # The dry runs of the two publishes. `publish-pypi` needs both. The publishes run in a chain
+  # (`publish-pypi`, `create-rust-release`, `create-release`), so nothing is published or released unless both dry
+  # runs pass. They need no token, and they send nothing to the
+  # registries. They cannot check the credentials: the crates.io token, and the trusted publisher on PyPI.
+  dry-run-crates-io:
+    name: Dry run of the publish to crates.io
+    runs-on: ubuntu-latest
+    needs: [check-version]
+
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+
+    - name: Install Rust, stable minimal toolchain
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
+
+    # Packages the crate, builds the package and stops before the upload.
+    - name: cargo publish --dry-run
+      run: cargo publish --dry-run --locked
+
+  dry-run-pypi:
+    name: Dry run of the publish to PyPI
+    runs-on: ubuntu-latest
+    needs: [build-python-wheels, build-python-sdist]
+
+    steps:
+    # The files that `publish-pypi` uploads: only the wheels and the sdist.
+    - name: Download the wheels
+      uses: actions/download-artifact@v8
+      with:
+        pattern: wheel-*
+        path: dist
+        merge-multiple: true
+
+    - name: Download the sdist
+      uses: actions/download-artifact@v8
+      with:
+        name: sdist
+        path: dist
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+
+    # Checks the metadata of each file, and that PyPI can render the description (docs/PYTHON.md).
+    - name: twine check
+      run: uvx twine@7.0.0 check --strict dist/*
+
+    # Reads and hashes each file as an upload does, and stops before the upload.
+    - name: uv publish --dry-run
+      run: uv publish --dry-run --trusted-publishing never dist/*
+
   create-release:
     name: Create a new release
     runs-on: ubuntu-latest
-    needs: [build-linux-x86_64-release, build-macos-x86_64-release, build-macos-arm64-release]
+    # Last, so that the GitHub release appears only when the package is on PyPI and on crates.io.
+    needs: [create-rust-release]
     permissions:
       contents: write
     steps:      
@@ -128,23 +256,58 @@ jobs:
           gh release create "$tag" \
               --repo="$GITHUB_REPOSITORY" \
               --title="${GITHUB_REPOSITORY#*/} ${tag#v}" \
-              --generate-notes *.tar.gz
+              --generate-notes *.tar.gz *.whl
 
+  # Runs after `publish-pypi`, not beside it. The first PyPI publish is the riskiest step (the trusted publisher on
+  # PyPI is set up by hand). If it fails, nothing is on crates.io yet. After you fix it, re-run the failed jobs and
+  # this job runs. A crates.io version cannot be taken back, so only the
+  # GitHub release (`create-release`) comes after it.
   create-rust-release:
     name: Publish to crates.io
     runs-on: ubuntu-latest
-    needs: [create-release]    
+    needs: [publish-pypi]
     steps:
         - name: Checkout sources
-          uses: actions/checkout@v6
+          uses: actions/checkout@v7
 
-        - name: Install stable, minimal toolchain
-          uses: dtolnay/rust-toolchain@stable     
+        - name: Install Rust, stable minimal toolchain
+          uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+          with:
+            toolchain: stable
 
-        - name: Run tests on latest stable rust
-          run: cargo build --release
-
-        - uses: katyo/publish-crates@v2
+        # `cargo publish` builds the crate before it uploads it. The tests ran in the `test` job, which
+        # `create-release` waits for.
+        - uses: katyo/publish-crates@02cc2f1ad653fb25c7d1ff9eb590a8a50d06186b # v2
           with:
               registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-              args: --no-verify
+              args: --locked
+
+  # Uses PyPI trusted publishing (OIDC): there is no token. The trusted publisher on PyPI must be set to this
+  # repository, the workflow `releases.yaml` and the environment `pypi`.
+  publish-pypi:
+    name: Publish to PyPI
+    runs-on: ubuntu-latest
+    # The first publish, after every check, build and dry run. It is the riskiest step.
+    needs: [test, build-linux-x86_64-release, build-macos-x86_64-release, build-macos-arm64-release, build-python-wheels, build-python-sdist, dry-run-crates-io, dry-run-pypi]
+    environment:
+      name: pypi
+      url: https://pypi.org/project/mwa-giant-squid/
+    permissions:
+      id-token: write
+    steps:
+      # Only the wheels and the sdist: the tarballs of the CLI are not for PyPI.
+      - name: Download the wheels
+        uses: actions/download-artifact@v8
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+
+      - name: Download the sdist
+        uses: actions/download-artifact@v8
+        with:
+          name: sdist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

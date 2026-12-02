@@ -1,0 +1,97 @@
+# Known findings of `mypy.stubtest mwa_giant_squid` (see tools/run_stubtest.sh). Every entry is a difference
+# between the generated stub and the run-time module that is not a mistake in the stub. stubtest fails on an
+# entry that no longer matches anything, so remove an entry when its cause is fixed.
+
+# The `mwa_giant_squid` package is the native module re-exported by maturin's __init__.py. It has no stub of its
+# own: the stub is for the package.
+mwa_giant_squid.mwa_giant_squid
+
+# A pyo3 enum is not an `enum.Enum` at run time: its members are class attributes of the enum's own type, while
+# the stub (as pyo3-stub-gen writes it) declares them as `Name = ...` inside an `enum.Enum`. Checkers read the stub
+# correctly. 46 members.
+mwa_giant_squid.PhaseCentre.Custom
+mwa_giant_squid.PhaseCentre.Phase
+mwa_giant_squid.PhaseCentre.Pointing
+mwa_giant_squid.DeliveryDestination.Acacia
+mwa_giant_squid.DeliveryDestination.Dug
+mwa_giant_squid.DeliveryDestination.Scratch
+mwa_giant_squid.DeliveryFormat.Files
+mwa_giant_squid.DeliveryFormat.Tar
+mwa_giant_squid.JobState.Cancelled
+mwa_giant_squid.JobState.Completed
+mwa_giant_squid.JobState.Delivering
+mwa_giant_squid.JobState.Downloading
+mwa_giant_squid.JobState.Error
+mwa_giant_squid.JobState.Imaging
+mwa_giant_squid.JobState.Preparing
+mwa_giant_squid.JobState.Preprocessing
+mwa_giant_squid.JobState.Queued
+mwa_giant_squid.JobState.Staged
+mwa_giant_squid.JobState.Staging
+mwa_giant_squid.JobState.Waitcal
+mwa_giant_squid.JobType.Beamformer
+mwa_giant_squid.JobType.Cancel
+mwa_giant_squid.JobType.Conversion
+mwa_giant_squid.JobType.Imaging
+mwa_giant_squid.JobType.Metadata
+mwa_giant_squid.JobType.Visibility
+mwa_giant_squid.JobType.Voltage
+mwa_giant_squid.OutputFormat.Ms
+mwa_giant_squid.OutputFormat.Uvfits
+mwa_giant_squid.ImageOutputMode.AllFiles
+mwa_giant_squid.ImageOutputMode.AllFits
+mwa_giant_squid.ImageOutputMode.Fits
+mwa_giant_squid.Polarization.I
+mwa_giant_squid.Polarization.Iquv
+mwa_giant_squid.Polarization.Xx
+mwa_giant_squid.Polarization.Xxyy
+mwa_giant_squid.Polarization.Xy
+mwa_giant_squid.Polarization.Yx
+mwa_giant_squid.Polarization.Yy
+mwa_giant_squid.SortBy.Completed
+mwa_giant_squid.SortBy.Created
+mwa_giant_squid.SortBy.Id
+mwa_giant_squid.Status.Failed
+mwa_giant_squid.Status.Success
+mwa_giant_squid.ImageWeighting.Briggs
+mwa_giant_squid.ImageWeighting.Natural
+mwa_giant_squid.ImageWeighting.Uniform
+
+# `MwaAsvoJobVec.__getitem__`: pyo3 does not permit a `signature` on a magic method, so `index` is positional-only at
+# run time, while the stub names it.
+mwa_giant_squid.MwaAsvoJobVec.__getitem__
+
+# `ObsId.__eq__`, `__lt__`, `__le__`, `__gt__` and `__ge__`: as for `MwaAsvoJobVec.__getitem__`, pyo3 does not permit a `signature`
+# on a magic method, so the other operand is positional-only at run time, while the stub names it `other`.
+mwa_giant_squid.ObsId.__eq__
+mwa_giant_squid.ObsId.__lt__
+mwa_giant_squid.ObsId.__le__
+mwa_giant_squid.ObsId.__gt__
+mwa_giant_squid.ObsId.__ge__
+
+# The run-time `__all__` has `__version__` (the module adds it); pyo3-stub-gen's `__all__` lists the classes and
+# functions, and declares `__version__` separately.
+mwa_giant_squid.__all__
+
+# `DownloadProgress`, `PreprocessJobParams` and `CsvJobParams` are the bases of their variant classes, and pyo3
+# makes each a "disjoint base" (it has its own layout). stubtest in mypy 1.19 and later asks for
+# `@disjoint_base`, which pyo3-stub-gen does not write.
+mwa_giant_squid.CsvJobParams
+mwa_giant_squid.DownloadProgress
+mwa_giant_squid.PreprocessJobParams
+
+# The defaults of the request body classes are made from the schema's defaults at run time (see
+# `mwa_asvo/api/job_params`). The run-time signature of each class is a hand-written `text_signature`, because pyo3
+# writes only a literal default in a run-time signature, and `inspect.signature` accepts only literals: an enum
+# default is written as its quoted name (`'DeliveryDestination.Acacia'`), while the stub has the member (`DeliveryDestination.Acacia`).
+# tests/python/test_signatures.py checks the text signatures against the schema.
+mwa_giant_squid.DownloadJobParams.__new__
+mwa_giant_squid.ConversionJobParams.__new__
+mwa_giant_squid.ImagingJobParams.__new__
+mwa_giant_squid.ImageFromJobParams.__new__
+
+# `kind` of each error exception and its variant subclasses: the stub declares it as a read-only property, typed as
+# a `typing.Literal` of the kinds, so that each subclass can narrow it to its one kind (a mutable attribute cannot be
+# narrowed in a subclass). At run time it is an instance attribute that the module sets on each exception object
+# (src/python/error.rs), so the class has no `kind`. 57 classes: the six error families and their subclasses.
+mwa_giant_squid\.(MwaAsvoApiError|MwaAsvoError|ObsIdError|ParseError|CsvFileError|CsvSubmitError)\w*\.kind

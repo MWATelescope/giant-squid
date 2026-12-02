@@ -15,7 +15,14 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  MWA_ASVO_API_KEY: ${{ secrets.MWA_ASVO_API_KEY }}
+  # No MWA ASVO credentials here on purpose: every test runs against a local
+  # mock server (see docs/history/TESTING.md), and the one test that talks to a real
+  # server, record_login_and_get_jobs, is #[ignore]d and run by hand.
+
+# Cancel the run in progress for this ref when a new push arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -30,7 +37,7 @@ jobs:
             toolchain: "msrv"
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
@@ -40,9 +47,35 @@ jobs:
         echo "MSRV=$(grep -m1 'rust-version' Cargo.toml | sed 's|.*\"\(.*\)\"|\1|')" >> "$GITHUB_ENV"
 
     - name: Install Rust minimal toolchain ${{ matrix.toolchain }}
-      uses: dtolnay/rust-toolchain@v1
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
       with:          
         toolchain: ${{ matrix.toolchain == 'msrv' && env.MSRV || matrix.toolchain }}        
     
     - name: Run tests
       run: cargo test --locked
+
+  openapi-drift-check:
+    name: openapi-drift-check (openapi.rs matches openapi-schema.json)
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@v7
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: stable
+
+    # `cargo xtask regen-openapi` writes src/mwa_asvo/api/openapi.rs with prettyplease, and that output is what is
+    # committed. Do not run `cargo fmt` or `cargo clippy --fix` here: rustfmt lays the file out differently (about
+    # 1500 lines), so the check would always fail, and it would not be checking the schema any more. xtask/Cargo.lock
+    # pins typify and prettyplease, so the output does not change from one run to the next.
+    - name: Regenerate src/mwa_asvo/api/openapi.rs
+      run: cargo --locked xtask regen-openapi
+
+    - name: Fail if regeneration produced a diff
+      run: |
+        if ! git diff --exit-code -- src/mwa_asvo/api/openapi.rs; then
+          echo "::error::src/mwa_asvo/api/openapi.rs is out of date relative to openapi-schema.json. Run 'cargo xtask regen-openapi' locally and commit the result (without running cargo fmt on it)."
+          exit 1
+        fi
