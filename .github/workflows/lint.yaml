@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
 
     # The lint job uses the Rust version in `rust-version` of Cargo.toml (the MSRV), not `stable`, so that a new Rust
     # release cannot make clippy find new things without a change in the code. To move to a newer Rust, raise
