@@ -13,9 +13,8 @@
 //! there is no gap. On a system that is not Unix, the check is made just
 //! before the open, so a small gap stays.
 //!
-//! [`open_for_writing`] covers the last part of a path. For the files of a
-//! tar archive, [`DownloadRoot`] also covers the directories on the way: it
-//! holds the download directory open (it may be a link), and walks down from
+//! Every file of a download is written through a [`DownloadRoot`]. It holds
+//! the download directory open (it may be a link), and walks down from
 //! it one part at a time with `openat` and `O_NOFOLLOW`, making a directory
 //! that is missing with `mkdirat`. A link on the way is refused at the step
 //! that meets it, so none can be swapped in between a check and the use.
@@ -40,24 +39,6 @@ pub(super) enum WriteMode {
     Append,
     /// Write after the end of the file, which is created if it is not there.
     CreateOrAppend,
-}
-
-/// Open `path` for writing as `mode` says, and refuse a symbolic link at
-/// `path` (also one that points nowhere): the open fails, and nothing is
-/// created or changed where the link points. Use [`refused_a_symlink`] to tell
-/// this failure from another.
-///
-/// The download writes through a [`DownloadRoot`]; only the tests use this.
-#[cfg(test)]
-pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
-    imp::open_for_writing(path, mode)
-}
-
-/// Whether `error`, from [`open_for_writing`] of `path`, is the refusal of a
-/// symbolic link.
-#[cfg(test)]
-pub(super) fn refused_a_symlink(error: &io::Error, path: &Path) -> bool {
-    imp::refused_a_symlink(error, path)
 }
 
 /// Why a file or directory below the download directory could not be made.
@@ -238,31 +219,11 @@ mod imp {
         Ok(File::from(fd))
     }
 
-    #[cfg(test)]
-    pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
-        match open_at(CWD, path.as_os_str(), mode) {
-            Ok(file) => Ok(file),
-            Err(OpenError::Open(errno)) => Err(errno.into()),
-            Err(OpenError::File(error)) => Err(error),
-        }
-    }
-
     /// Whether `errno` is what opening a symbolic link with `O_NOFOLLOW`
     /// gives. Linux, macOS and the other BSDs give ELOOP (or ENOTDIR with
     /// `O_DIRECTORY`); FreeBSD gives EMLINK.
     fn is_refusal_errno(errno: Errno) -> bool {
         errno == Errno::LOOP || errno == Errno::MLINK || errno == Errno::NOTDIR
-    }
-
-    #[cfg(test)]
-    pub(super) fn refused_a_symlink(error: &io::Error, path: &Path) -> bool {
-        // ELOOP also means too many links on the way to the file.
-        let refused = [Errno::LOOP, Errno::MLINK]
-            .iter()
-            .any(|errno| error.raw_os_error() == Some(errno.raw_os_error()));
-        refused
-            && std::fs::symlink_metadata(path)
-                .is_ok_and(|metadata| metadata.file_type().is_symlink())
     }
 
     /// Whether `name` in the directory `parent` is a symbolic link.
@@ -512,11 +473,6 @@ mod imp {
         pub(super) fn remove_file(&self, name: &OsStr) -> io::Result<()> {
             std::fs::remove_file(self.child(name)?)
         }
-    }
-
-    #[cfg(test)]
-    pub(super) fn refused_a_symlink(_error: &io::Error, path: &Path) -> bool {
-        is_a_symlink(path)
     }
 
     fn is_a_symlink(path: &Path) -> bool {

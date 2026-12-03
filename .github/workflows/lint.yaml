@@ -47,3 +47,34 @@ jobs:
     # The Python module is only type-checked here (clippy), not linked, so the Python of the runner is enough.
     - name: Run check.sh
       run: ./check.sh
+
+  # The code for systems that are not Unix (for example src/mwa_asvo/download/no_follow, the Windows file name checks
+  # in src/mwa_asvo/download) is not built by any other job. This job builds it, with the tests, and runs clippy on it.
+  # It does not run the tests.
+  windows:
+    name: Windows clippy (library, CLI and tests)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - name: Checkout sources
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    # The MSRV, as in the `lint` job.
+    - name: Get MSRV
+      run: echo "MSRV=$(grep -m1 'rust-version' Cargo.toml | sed 's|.*\"\(.*\)\"|\1|')" >> "$GITHUB_ENV"
+
+    - name: Install Rust at the MSRV, with clippy
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      with:
+        toolchain: ${{ env.MSRV }}
+        components: clippy
+
+    - name: Clippy, default features
+      run: cargo clippy --locked --all-targets -- -D warnings
+
+    - name: Clippy, library only
+      run: cargo clippy --locked --lib --no-default-features -- -D warnings
