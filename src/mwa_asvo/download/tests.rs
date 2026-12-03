@@ -1786,6 +1786,35 @@ mod retries {
         assert_members_written(&dir);
     }
 
+    /// A range answer that is shorter than the range is refused.
+    #[test]
+    fn a_range_answer_shorter_than_the_range_is_refused() {
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(GET).path("/archive.tar");
+            then.status(206).body(vec![b'x'; 100]);
+        });
+        let url = server.url("/archive.tar");
+        let client = reqwest::blocking::Client::new();
+        let local = std::cell::RefCell::new(None);
+        let mut reader = crate::mwa_asvo::download::SpliceReader {
+            http_client: &client,
+            url: &url,
+            job_id: crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            archive_size: 10 * 1024 * 1024,
+            position: 0,
+            window_start: 0,
+            window: Vec::new(),
+            local: &local,
+        };
+
+        let err = reader
+            .fetch_window()
+            .expect_err("the short answer should be refused");
+
+        assert!(err.to_string().ends_with("the server sent 100"), "{err}");
+    }
+
     /// A range answer that is longer than the range is refused, and is not
     /// read whole.
     #[test]
@@ -2945,6 +2974,45 @@ mod sidecar {
         );
     }
 
+    /// A resume file that cannot be written (a link, or a directory, at its
+    /// temporary path) does not stop the download, and nothing is written
+    /// through the link.
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_file_that_cannot_be_written_does_not_stop_the_download() {
+        let archive = test_archive();
+        for obstacle_is_a_link in [true, false] {
+            let env = TestEnv::with_session();
+            let server = serve(&env, &archive);
+            let dir = TempDir::new().expect("could not create a download directory");
+            let elsewhere = TempDir::new().expect("could not create a second directory");
+            let mut tmp = sidecar_file(&dir).into_os_string();
+            tmp.push(".tmp");
+            if obstacle_is_a_link {
+                std::os::unix::fs::symlink(elsewhere.path().join("victim"), &tmp)
+                    .expect("could not make the link");
+            } else {
+                std::fs::create_dir(&tmp).expect("could not create the obstacle");
+            }
+            std::fs::create_dir(dir.path().join("c.dat")).expect("could not create the obstacle");
+
+            let err = download(&server, &dir, |_| {}).expect_err("writing c.dat should fail");
+
+            assert!(
+                matches!(err, MwaAsvoError::CannotCreate { .. }),
+                "got {err:?}"
+            );
+            assert!(
+                !sidecar_file(&dir).exists(),
+                "no resume file can be written"
+            );
+            assert!(
+                !elsewhere.path().join("victim").exists(),
+                "nothing may be written through the link"
+            );
+        }
+    }
+
     #[test]
     fn a_resume_file_for_another_archive_is_not_used() {
         let archive = test_archive();
@@ -3662,6 +3730,24 @@ fn create_file_refuses_a_symlink_and_changes_nothing() {
     }
     assert_eq!(std::fs::read(&existing).expect("the target"), b"untouched");
     assert!(!missing.exists());
+}
+
+/// A keep-tar file that cannot be opened for another reason than a link (here
+/// a directory is at its path) is `CannotCreate`, with the path.
+#[test]
+fn create_file_reports_a_directory_at_the_path() {
+    use crate::mwa_asvo::download::create_file;
+
+    let dir = TempDir::new().expect("could not create a directory");
+    let path = dir.path().join("archive.tar");
+    std::fs::create_dir(&path).expect("could not create the obstacle");
+
+    let err = create_file(&root_of(&dir), &path).expect_err("a directory is not a file");
+
+    assert!(
+        matches!(&err, MwaAsvoError::CannotCreate { path: p, .. } if *p == path),
+        "{err:?}"
+    );
 }
 
 /// `create_file` makes a new file, and a failure that is not a link is
@@ -4662,6 +4748,23 @@ mod download_many {
 
         assert_eq!(indexes.into_inner().expect("the lock"), [0]);
     }
+}
+
+/// A file name that is not safe is refused with an error that names it. On
+/// Unix, a download URL cannot give such a name (the URL parser removes `.`
+/// and `..`), so the check is called here directly.
+#[test]
+fn an_unsafe_download_file_name_is_refused() {
+    use super::check_file_name;
+
+    let job_id = crate::test_config::TEST_MWA_ASVO_JOB_ID;
+    assert!(check_file_name(job_id, "a.tar").is_ok());
+    let err = check_file_name(job_id, "..").expect_err("'..' is not a file name");
+    assert!(
+        matches!(&err, MwaAsvoError::InvalidJob { id, .. } if *id == job_id),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("\"..\""), "{err}");
 }
 
 /// The file name from a download URL is one normal path part.

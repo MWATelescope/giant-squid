@@ -370,14 +370,7 @@ fn download_job(
                     })
                     .filter(|name| !name.is_empty())
                     .ok_or_else(no_url)?;
-                if !is_safe_file_name(&file_name) {
-                    return Err(MwaAsvoError::InvalidJob {
-                        id: job_id,
-                        problem: format!(
-                            "its download URL ends in {file_name:?}, which is not a safe file name"
-                        ),
-                    });
-                }
+                check_file_name(job_id, &file_name)?;
 
                 // With `job_subdirectory`, the rest of the download is made
                 // as if `download_dir` were the directory of the job. The
@@ -762,6 +755,21 @@ fn is_safe_file_name(name: &str) -> bool {
             part == std::ffi::OsStr::new(name) && is_safe_part(part)
         }
         _ => false,
+    }
+}
+
+/// Refuse `file_name`, the file name from the download URL of the job
+/// `job_id`, if it is not safe (see [`is_safe_file_name`]).
+fn check_file_name(job_id: MwaAsvoJobId, file_name: &str) -> Result<(), MwaAsvoError> {
+    if is_safe_file_name(file_name) {
+        Ok(())
+    } else {
+        Err(MwaAsvoError::InvalidJob {
+            id: job_id,
+            problem: format!(
+                "its download URL ends in {file_name:?}, which is not a safe file name"
+            ),
+        })
     }
 }
 

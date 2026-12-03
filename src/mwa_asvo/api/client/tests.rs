@@ -2689,6 +2689,35 @@ fn submit_many_sends_preprocessing_bodies_and_checks_them() {
     );
 }
 
+/// A refresh token that cannot be sent in a cookie is an authentication
+/// error, before any request.
+#[test]
+fn a_refresh_token_that_is_not_a_valid_header_is_refused() {
+    let previous = crate::StoredTokens {
+        access_token: "access".to_string(),
+        refresh_token: "a\nb".to_string(),
+        access_expires_at: jiff::Timestamp::UNIX_EPOCH,
+        refresh_expires_at: jiff::Timestamp::UNIX_EPOCH,
+        user_id: 1,
+        user_login: "test".to_string(),
+        user_email: "test@example.org".to_string(),
+        host: "http://127.0.0.1:1".to_string(),
+        api_key_sha256: String::new(),
+    };
+
+    let err = MwaAsvoClient::refresh(
+        &reqwest::blocking::Client::new(),
+        "http://127.0.0.1:1",
+        &previous,
+    )
+    .expect_err("the token should be refused");
+
+    assert!(
+        err.to_string().contains("the refresh token is invalid"),
+        "{err}"
+    );
+}
+
 /// A token cookie is marked as sensitive, so that the HTTP stack does not
 /// show the token in a debug output.
 #[test]
