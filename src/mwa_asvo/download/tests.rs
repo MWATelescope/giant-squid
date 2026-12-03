@@ -2410,6 +2410,7 @@ mod unsafe_paths {
     }
 
     /// Unpack `archive` into `unpack_dir`, and give the result of the unpack.
+    #[cfg(unix)]
     fn try_unpack(archive: &[u8], unpack_dir: &std::path::Path) -> Result<(), MwaAsvoError> {
         let dir_path = unpack_dir.display().to_string();
         let mut checkpoint = None;
