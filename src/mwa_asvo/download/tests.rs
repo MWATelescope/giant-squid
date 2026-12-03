@@ -2363,9 +2363,7 @@ mod unsafe_paths {
     use tempfile::TempDir;
 
     use super::{options, ready_job_serving, sha1_hex, DOWNLOAD_PATH};
-    use crate::mwa_asvo::download::{
-        entry_target, untar_stream_with_sidecar, EntryTarget, ResumePoint, EARLIER_FILES_WINDOW,
-    };
+    use crate::mwa_asvo::download::{untar_stream_with_sidecar, ResumePoint, EARLIER_FILES_WINDOW};
     use crate::mwa_asvo::{MwaAsvoClient, MwaAsvoError};
     use crate::test_common::*;
     use crate::test_config::client_config;
@@ -2598,6 +2596,8 @@ mod unsafe_paths {
     #[cfg(unix)]
     #[test]
     fn entry_target_names_the_link_on_the_way() {
+        use crate::mwa_asvo::download::{entry_target, EntryTarget};
+
         let dir = TempDir::new().expect("could not create a download directory");
         let elsewhere = TempDir::new().expect("could not create a second directory");
         let link = dir.path().join("sub");
@@ -4062,6 +4062,7 @@ fn a_job_subdirectory_that_is_already_there_is_used_and_its_files_are_kept() {
     assert!(job_dir.join("1065880128.metafits").is_file());
 }
 
+#[cfg(unix)]
 #[test]
 fn a_job_subdirectory_that_is_a_symlink_is_refused() {
     let env = TestEnv::with_session();
