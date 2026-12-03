@@ -12,6 +12,8 @@ on:
       - "**"
     branches:
       - "**"
+  # A push to a branch of this repository already runs every job, so its pull request runs nothing (each job has an
+  # `if:`). A pull request from a fork has no push run here, so it runs every job.
   pull_request:
 
 env:
@@ -25,6 +27,7 @@ concurrency:
 jobs:
   lint:
     name: Rust format, clippy and docs
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
     - name: Checkout sources
@@ -53,6 +56,7 @@ jobs:
   # It does not run the tests.
   windows:
     name: Windows clippy (library, CLI and tests)
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     defaults:
       run:

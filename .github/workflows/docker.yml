@@ -1,6 +1,8 @@
+# Only on a push (a branch or a tag), not on a pull request. A pull request from a branch of this repository would
+# build the same code as the push run again. A pull request from a fork gets no secrets, so it cannot log in to
+# dhi.io to pull the base images. A build for a branch pushes nothing: it only checks that the image builds.
 on:
   push:
-  pull_request:
 
 name: Docker Multiplatform
 permissions:
@@ -9,7 +11,7 @@ permissions:
 env:
   REGISTRY_IMAGE: mwatelescope/giant-squid
 
-# A new push to a branch or a pull request cancels the run that it replaces (building arm64 under QEMU is slow). A run
+# A new push to a branch cancels the run that it replaces (building arm64 under QEMU is slow). A run
 # for a tag is never cancelled, because it publishes the image.
 concurrency:
   group: docker-${{ github.ref }}
@@ -17,9 +19,6 @@ concurrency:
 
 jobs:
   build:
-    # A pull request from a fork gets no secrets, so it cannot log in to dhi.io to pull the base images. Without this
-    # condition its run always fails.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment: CI
     strategy:
