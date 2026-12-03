@@ -11,6 +11,8 @@ on:
       - "**"
     branches:
       - "**"
+  # A push to a branch of this repository already runs every job, so its pull request runs nothing (each job has an
+  # `if:`). A pull request from a fork has no push run here, so it runs every job.
   pull_request:
 
 env:
@@ -26,6 +28,7 @@ concurrency:
 jobs:
   test:
     name: Test ${{ matrix.os }} toolchain ${{ matrix.toolchain }}
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
@@ -62,6 +65,7 @@ jobs:
 
   openapi-drift-check:
     name: openapi-drift-check (openapi.rs matches openapi-schema.json)
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
     - name: Checkout sources
