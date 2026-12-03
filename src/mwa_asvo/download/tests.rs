@@ -75,6 +75,11 @@ fn tar_containing(name: &str, contents: &str) -> String {
 /// Retries are disabled because a test that deliberately triggers a
 /// transient download failure would otherwise retry under exponential
 /// backoff for fifteen minutes.
+/// The directory `dir`, held open, as a download writes through it.
+fn root_of(dir: &TempDir) -> super::DownloadRoot {
+    super::DownloadRoot::open(dir.path()).expect("could not open the download directory")
+}
+
 fn options<P: AsRef<std::path::Path> + ?Sized>(dir: &P) -> DownloadOptions<'_> {
     DownloadOptions {
         keep_tar: false,
@@ -775,7 +780,7 @@ fn a_resume_refuses_a_symlink_before_it_reads_the_target() {
         done_count: 0,
     };
 
-    let result = resume_point(&checkpoint, "[test]");
+    let result = resume_point(&checkpoint, &root_of(&dir), "[test]");
 
     assert!(
         matches!(&result, Err(MwaAsvoError::SymlinkInDownloadDir { path }) if *path == link),
@@ -1247,7 +1252,7 @@ mod retries {
     use sha1::Digest;
     use tempfile::TempDir;
 
-    use super::{options, sha1_hex};
+    use super::{options, root_of, sha1_hex};
     use crate::mwa_asvo::api::openapi::{DeliveryDestination, JobDetailResponse};
     use crate::mwa_asvo::download::{
         create_file, is_network_read_error, network_error, resume_point, retry_class, try_download,
@@ -1352,7 +1357,7 @@ mod retries {
         let err = untar_stream_with_sidecar(
             source,
             ResumePoint::from_start(),
-            dir.path(),
+            &root_of(dir),
             LOG_PREFIX,
             &opts,
             &mut checkpoint,
@@ -1414,7 +1419,7 @@ mod retries {
         assert_eq!(checkpoint.data_pos, B_DATA_POS);
         assert_eq!(checkpoint.size, 3000);
 
-        let resume = resume_point(&checkpoint, LOG_PREFIX).expect("a resume point");
+        let resume = resume_point(&checkpoint, &root_of(&dir), LOG_PREFIX).expect("a resume point");
         let on_disk = std::fs::metadata(dir.path().join("b.dat"))
             .expect("b.dat should be partly written")
             .len();
@@ -1428,7 +1433,7 @@ mod retries {
         let hasher = untar_stream_with_sidecar(
             &archive[start..],
             resume,
-            dir.path(),
+            &root_of(&dir),
             LOG_PREFIX,
             &options(&dir_path),
             &mut checkpoint,
@@ -1454,7 +1459,7 @@ mod retries {
         let checkpoint = failed_first_attempt(&archive, fail_at, &dir);
         assert_eq!(checkpoint.data_pos, B_DATA_POS);
 
-        let resume = resume_point(&checkpoint, LOG_PREFIX).expect("a resume point");
+        let resume = resume_point(&checkpoint, &root_of(&dir), LOG_PREFIX).expect("a resume point");
         assert_eq!(resume.start, B_DATA_POS + 3000);
 
         let dir_path = dir.path().display().to_string();
@@ -1463,7 +1468,7 @@ mod retries {
         let hasher = untar_stream_with_sidecar(
             &archive[start..],
             resume,
-            dir.path(),
+            &root_of(&dir),
             LOG_PREFIX,
             &options(&dir_path),
             &mut checkpoint,
@@ -1483,7 +1488,7 @@ mod retries {
         let archive = test_archive();
         let dir = TempDir::new().expect("could not create a download directory");
         let mut checkpoint = Some(failed_first_attempt(&archive, B_DATA_POS + 1234, &dir));
-        let start = resume_point(checkpoint.as_ref().unwrap(), LOG_PREFIX)
+        let start = resume_point(checkpoint.as_ref().unwrap(), &root_of(&dir), LOG_PREFIX)
             .expect("a resume point")
             .start;
 
@@ -1502,6 +1507,7 @@ mod retries {
             &url,
             &file_info(&url, &archive, &sha1_hex(&archive)),
             crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
             dir.path(),
             LOG_PREFIX,
             &options(&dir_path),
@@ -1537,6 +1543,7 @@ mod retries {
             &url,
             &file_info(&url, &archive, &sha1_hex(&archive)),
             crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
             dir.path(),
             LOG_PREFIX,
             &options(&dir_path),
@@ -1568,6 +1575,7 @@ mod retries {
             &url,
             &file_info(&url, &archive, &wrong_hash),
             crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
             dir.path(),
             LOG_PREFIX,
             &options(&dir_path),
@@ -1609,6 +1617,7 @@ mod retries {
             &url,
             &file_info(&url, &archive, &wrong_hash),
             crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
             dir.path(),
             LOG_PREFIX,
             &opts,
@@ -1651,6 +1660,7 @@ mod retries {
             &url,
             &file_info(&url, &archive, &sha1_hex(&archive)),
             crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
             dir.path(),
             LOG_PREFIX,
             &opts,
@@ -1696,6 +1706,7 @@ mod retries {
             &url,
             &file_info(&url, &payload, &sha1_hex(&payload)),
             &ready_job(),
+            &root_of(&dir),
             &out_path,
             LOG_PREFIX,
             &opts,
@@ -1705,6 +1716,105 @@ mod retries {
 
         assert_eq!(tail.calls(), 1, "the range request should be made once");
         assert_eq!(std::fs::read(&out_path).expect("the file"), payload);
+    }
+
+    /// A server that sends more than the file does not make a keep-tar
+    /// download write more than the file.
+    #[test]
+    fn a_keep_tar_download_reads_no_more_than_the_file() {
+        let payload = member_contents(1000);
+        let mut body = payload.clone();
+        body.extend_from_slice(&[b'x'; 5000]);
+        let dir = TempDir::new().expect("could not create a download directory");
+        let out_path = dir.path().join("archive.tar");
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(GET).path("/archive.tar");
+            then.status(200).body(&body);
+        });
+        let url = server.url("/archive.tar");
+        let dir_path = dir.path().display().to_string();
+        let mut opts = options(&dir_path);
+        opts.keep_tar = true;
+
+        try_download(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &file_info(&url, &payload, &sha1_hex(&payload)),
+            &ready_job(),
+            &root_of(&dir),
+            &out_path,
+            LOG_PREFIX,
+            &opts,
+            &mut RetryState::default(),
+        )
+        .expect("the file should be downloaded and match the hash");
+
+        assert_eq!(std::fs::read(&out_path).expect("the file"), payload);
+    }
+
+    /// A server that sends more than the archive does not make a
+    /// stream-untar download read more than the archive.
+    #[test]
+    fn a_stream_untar_download_reads_no_more_than_the_archive() {
+        let archive = test_archive();
+        let mut body = archive.clone();
+        body.extend_from_slice(&[b'x'; 5000]);
+        let dir = TempDir::new().expect("could not create a download directory");
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(GET).path("/archive.tar");
+            then.status(200).body(&body);
+        });
+        let url = server.url("/archive.tar");
+        let dir_path = dir.path().display().to_string();
+
+        try_download_untar(
+            &reqwest::blocking::Client::new(),
+            &url,
+            &file_info(&url, &archive, &sha1_hex(&archive)),
+            crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            &root_of(&dir),
+            dir.path(),
+            LOG_PREFIX,
+            &options(&dir_path),
+            &sha1_hex(&archive),
+            &mut None,
+        )
+        .expect("the archive should be unpacked and match the hash");
+
+        assert_members_written(&dir);
+    }
+
+    /// A range answer that is longer than the range is refused, and is not
+    /// read whole.
+    #[test]
+    fn a_range_answer_longer_than_the_range_is_refused() {
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(GET).path("/archive.tar");
+            then.status(206).body(vec![b'x'; 3 * 1024 * 1024]);
+        });
+        let url = server.url("/archive.tar");
+        let client = reqwest::blocking::Client::new();
+        let local = std::cell::RefCell::new(None);
+        let mut reader = crate::mwa_asvo::download::SpliceReader {
+            http_client: &client,
+            url: &url,
+            job_id: crate::test_config::TEST_MWA_ASVO_JOB_ID,
+            archive_size: 10 * 1024 * 1024,
+            position: 0,
+            window_start: 0,
+            window: Vec::new(),
+            local: &local,
+        };
+
+        let err = reader
+            .fetch_window()
+            .expect_err("the long answer should be refused");
+
+        assert!(err.to_string().contains("more than"), "{err}");
+        assert!(reader.window.is_empty());
     }
 
     #[test]
@@ -1740,9 +1850,10 @@ mod retries {
     /// retried, and the error says which path it was.
     #[test]
     fn a_file_that_cannot_be_created_is_not_retried_and_names_the_path() {
+        let dir = TempDir::new().expect("could not create a download directory");
         let path = Path::new("/no/such/directory/file.dat");
 
-        let error = create_file(path).expect_err("the directory does not exist");
+        let error = create_file(&root_of(&dir), path).expect_err("the directory does not exist");
 
         assert!(
             error.to_string().contains("/no/such/directory/file.dat"),
@@ -2289,7 +2400,8 @@ mod unsafe_paths {
         let hasher = untar_stream_with_sidecar(
             archive,
             ResumePoint::from_start(),
-            unpack_dir,
+            &crate::mwa_asvo::download::DownloadRoot::open(unpack_dir)
+                .expect("could not open the download directory"),
             LOG_PREFIX,
             &options(&dir_path),
             &mut checkpoint,
@@ -2306,7 +2418,8 @@ mod unsafe_paths {
         untar_stream_with_sidecar(
             archive,
             ResumePoint::from_start(),
-            unpack_dir,
+            &crate::mwa_asvo::download::DownloadRoot::open(unpack_dir)
+                .expect("could not open the download directory"),
             LOG_PREFIX,
             &options(&dir_path),
             &mut checkpoint,
@@ -2795,6 +2908,40 @@ mod sidecar {
         );
         assert_eq!(server.rest.calls(), 1);
         assert_members_written(&dir);
+    }
+
+    /// A file whose contents were changed, and whose modification time was
+    /// then set back, does not pass as finished: its status change time
+    /// changed. The changed bytes are then read, and the hash check fails.
+    #[cfg(unix)]
+    #[test]
+    fn a_resume_file_is_not_used_when_a_file_changed_and_its_time_was_set_back() {
+        let archive = test_archive();
+        let env = TestEnv::with_session();
+        let server = serve(&env, &archive);
+        let dir = TempDir::new().expect("could not create a download directory");
+        failed_first_run(&server, &dir);
+        let path = dir.path().join("a.dat");
+        let modified = std::fs::metadata(&path)
+            .and_then(|metadata| metadata.modified())
+            .expect("the modification time of a.dat");
+        let size = std::fs::metadata(&path).expect("a.dat").len() as usize;
+        std::fs::write(&path, vec![b'x'; size]).expect("could not change a.dat");
+        let a = std::fs::File::options()
+            .write(true)
+            .open(&path)
+            .expect("a.dat");
+        a.set_modified(modified)
+            .expect("could not set the modification time back");
+        drop(a);
+
+        let err = download(&server, &dir, |_| {})
+            .expect_err("the changed file should fail the hash check");
+
+        assert!(
+            matches!(err, MwaAsvoError::HashMismatch { .. }),
+            "got {err:?}"
+        );
     }
 
     #[test]
@@ -3506,7 +3653,7 @@ fn create_file_refuses_a_symlink_and_changes_nothing() {
     std::os::unix::fs::symlink(&missing, &to_missing).expect("could not make a link");
 
     for link in [&to_existing, &to_missing] {
-        let err = create_file(link).expect_err("the link should be refused");
+        let err = create_file(&root_of(&dir), link).expect_err("the link should be refused");
         assert!(
             matches!(&err, MwaAsvoError::SymlinkInDownloadDir { path } if path == link),
             "{err:?}"
@@ -3524,11 +3671,14 @@ fn create_file_makes_a_file_and_reports_other_failures() {
 
     let dir = TempDir::new().expect("could not create a directory");
     let path = dir.path().join("new.dat");
-    drop(create_file(&path).expect("the file"));
+    drop(create_file(&root_of(&dir), &path).expect("the file"));
     assert!(path.is_file());
 
-    let err = create_file(&dir.path().join("no_such_dir").join("a.dat"))
-        .expect_err("the directory is missing");
+    let err = create_file(
+        &root_of(&dir),
+        &dir.path().join("no_such_dir").join("a.dat"),
+    )
+    .expect_err("the directory is missing");
     assert!(matches!(err, MwaAsvoError::CannotCreate { .. }), "{err:?}");
 }
 
@@ -4510,4 +4660,38 @@ mod download_many {
 
         assert_eq!(indexes.into_inner().expect("the lock"), [0]);
     }
+}
+
+/// The file name from a download URL is one normal path part.
+#[test]
+fn a_download_file_name_is_one_safe_path_part() {
+    use super::is_safe_file_name;
+
+    for name in ["1065880128_12345_meta.tar", "a.tar", "%2E%2E"] {
+        assert!(is_safe_file_name(name), "{name:?} should be safe");
+    }
+    for name in ["", ".", "..", "a/b.tar", "/a.tar"] {
+        assert!(!is_safe_file_name(name), "{name:?} should not be safe");
+    }
+}
+
+/// On Windows, a drive, an alternate data stream and a device name are not
+/// safe, in a download file name and in a tar entry.
+#[cfg(windows)]
+#[test]
+fn a_windows_drive_stream_or_device_name_is_not_safe() {
+    use super::{entry_target, is_safe_file_name, EntryTarget};
+
+    let dir = TempDir::new().expect("could not create a download directory");
+    for name in ["C:evil.tar", "x.tar:stream", "CON", "nul.tar", "Lpt1 .dat"] {
+        assert!(!is_safe_file_name(name), "{name:?} should not be safe");
+        assert!(
+            matches!(
+                entry_target(dir.path(), std::path::Path::new(name)),
+                EntryTarget::Skip
+            ),
+            "the tar entry {name:?} should be skipped"
+        );
+    }
+    assert!(is_safe_file_name("console.tar"));
 }

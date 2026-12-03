@@ -409,3 +409,97 @@ fn new_files_and_directories_are_usable_by_their_owner() {
     );
     assert_eq!(dir_mode & OWNER_ALL, OWNER_ALL, "{dir_mode:o}");
 }
+
+/// A directory opened with `open_dir` stays the one that was opened: a
+/// symbolic link that is put at its path later is not followed.
+#[cfg(unix)]
+#[test]
+fn an_open_directory_is_not_swapped_for_a_link_put_at_its_path_later() {
+    let dir = TempDir::new().expect("could not create a directory");
+    let elsewhere = TempDir::new().expect("could not create a second directory");
+    let job = root_of(&dir)
+        .open_dir(Path::new("123"))
+        .expect("the job directory");
+
+    std::fs::rename(dir.path().join("123"), dir.path().join("123.old"))
+        .expect("could not move the job directory");
+    std::os::unix::fs::symlink(elsewhere.path(), dir.path().join("123"))
+        .expect("could not make the link");
+    drop(
+        job.open_file(Path::new("a.dat"), WriteMode::CreateOrTruncate)
+            .expect("the file"),
+    );
+    job.rename(Path::new("a.dat"), Path::new("b.dat"))
+        .expect("the rename");
+
+    assert!(dir.path().join("123.old").join("b.dat").is_file());
+    assert_eq!(
+        std::fs::read_dir(elsewhere.path())
+            .expect("the second directory")
+            .count(),
+        0,
+        "nothing should be written through the link"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn open_dir_refuses_a_link() {
+    let dir = TempDir::new().expect("could not create a directory");
+    let elsewhere = TempDir::new().expect("could not create a second directory");
+    std::os::unix::fs::symlink(elsewhere.path(), dir.path().join("123"))
+        .expect("could not make the link");
+
+    let result = root_of(&dir).open_dir(Path::new("123"));
+
+    assert!(matches!(result, Err(BelowError::Symlink(_))));
+}
+
+/// A file with a second hard link is refused for each mode, and the file is
+/// not changed.
+#[cfg(unix)]
+#[test]
+fn a_file_with_another_hard_link_is_refused_and_not_changed() {
+    let dir = TempDir::new().expect("could not create a directory");
+    let elsewhere = TempDir::new().expect("could not create a second directory");
+    let victim = elsewhere.path().join("victim.dat");
+    std::fs::write(&victim, b"untouched").expect("could not write the victim");
+    std::fs::hard_link(&victim, dir.path().join("a.dat")).expect("could not make the hard link");
+
+    for mode in [
+        WriteMode::CreateOrTruncate,
+        WriteMode::Append,
+        WriteMode::CreateOrAppend,
+    ] {
+        let result = root_of(&dir).open_file(Path::new("a.dat"), mode);
+        assert!(
+            matches!(&result, Err(BelowError::Io { .. })),
+            "{mode:?} should be refused"
+        );
+        let result = open_for_writing(&dir.path().join("a.dat"), mode);
+        assert!(result.is_err(), "{mode:?} should be refused");
+    }
+    assert_eq!(std::fs::read(&victim).expect("the victim"), b"untouched");
+}
+
+#[test]
+fn a_file_is_renamed_and_removed_in_the_directory() {
+    let dir = TempDir::new().expect("could not create a directory");
+    let root = root_of(&dir);
+    drop(
+        root.open_file(Path::new("a.tmp"), WriteMode::CreateOrTruncate)
+            .expect("the file"),
+    );
+
+    root.rename(Path::new("a.tmp"), Path::new("a.json"))
+        .expect("the rename");
+    assert!(dir.path().join("a.json").is_file());
+    assert!(!dir.path().join("a.tmp").exists());
+
+    root.remove_file(Path::new("a.json")).expect("the removal");
+    assert!(!dir.path().join("a.json").exists());
+
+    for name in ["", "a/b", "../a", "/a"] {
+        assert!(root.remove_file(Path::new(name)).is_err(), "{name:?}");
+    }
+}

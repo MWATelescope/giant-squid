@@ -19,6 +19,13 @@
 //! it one part at a time with `openat` and `O_NOFOLLOW`, making a directory
 //! that is missing with `mkdirat`. A link on the way is refused at the step
 //! that meets it, so none can be swapped in between a check and the use.
+//! [`DownloadRoot::open_dir`] opens a directory below it the same way, so
+//! the directory of a job (`download_dir/<job_id>`) is held open too, and a
+//! link that is swapped in for it later is not followed.
+//!
+//! A file with more than one hard link is refused too (on Unix): writing to
+//! it would change the file at its other paths, which can be outside the
+//! download directory. `O_NOFOLLOW` does not stop a hard link.
 
 use std::fs::File;
 use std::io;
@@ -39,12 +46,16 @@ pub(super) enum WriteMode {
 /// `path` (also one that points nowhere): the open fails, and nothing is
 /// created or changed where the link points. Use [`refused_a_symlink`] to tell
 /// this failure from another.
+///
+/// The download writes through a [`DownloadRoot`]; only the tests use this.
+#[cfg(test)]
 pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
     imp::open_for_writing(path, mode)
 }
 
 /// Whether `error`, from [`open_for_writing`] of `path`, is the refusal of a
 /// symbolic link.
+#[cfg(test)]
 pub(super) fn refused_a_symlink(error: &io::Error, path: &Path) -> bool {
     imp::refused_a_symlink(error, path)
 }
@@ -81,6 +92,57 @@ impl DownloadRoot {
     pub(super) fn create_dir_all(&self, relative: &Path) -> Result<(), BelowError> {
         self.0.create_dir_all(relative)
     }
+
+    /// Open the directory at `relative` (made, with the directories on the
+    /// way, if it is not there) and hold it open. A symbolic link at it or on
+    /// the way is refused, then and later: the new root does not follow a
+    /// link that is put at its path after this call.
+    pub(super) fn open_dir(&self, relative: &Path) -> Result<Self, BelowError> {
+        self.0.open_dir(relative).map(Self)
+    }
+
+    /// The path of the directory, as it was given (for logs and errors).
+    pub(super) fn path(&self) -> &Path {
+        self.0.path()
+    }
+
+    /// Rename the file `from` to `to`, both directly in this directory (one
+    /// normal part each). A file at `to` is replaced; a symbolic link at `to`
+    /// is replaced, not followed.
+    pub(super) fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        let from = single_part(from)?;
+        let to = single_part(to)?;
+        self.0.rename(&from, &to)
+    }
+
+    /// Delete the file `name`, directly in this directory (one normal part).
+    pub(super) fn remove_file(&self, name: &Path) -> io::Result<()> {
+        let name = single_part(name)?;
+        self.0.remove_file(&name)
+    }
+}
+
+/// `name` as one normal path part, or an error if it is not one.
+fn single_part(name: &Path) -> io::Result<std::ffi::OsString> {
+    use std::path::Component;
+
+    let mut components = name.components();
+    match (components.next(), components.next()) {
+        (Some(Component::Normal(part)), None) => Ok(part.to_os_string()),
+        _ => Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{name:?} is not a file name in the directory"),
+        )),
+    }
+}
+
+/// The error of a file that has more than one hard link (see the module
+/// documentation).
+#[cfg(unix)]
+fn hard_link_error() -> io::Error {
+    io::Error::other(
+        "the file has more than one hard link, so writing to it would also change the file at its other paths",
+    )
 }
 
 /// The normal parts of `relative`, or an error for a path that is not below
@@ -115,10 +177,13 @@ mod imp {
     use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
     use std::path::{Path, PathBuf};
 
-    use rustix::fs::{mkdirat, openat, statat, AtFlags, FileType, Mode, OFlags, CWD};
+    use rustix::fs::{
+        fstat, ftruncate, mkdirat, openat, renameat, statat, unlinkat, AtFlags, FileType, Mode,
+        OFlags, CWD,
+    };
     use rustix::io::Errno;
 
-    use super::{normal_parts, BelowError, WriteMode};
+    use super::{hard_link_error, normal_parts, BelowError, WriteMode};
 
     /// The permissions of a new file, before the umask: read and write for
     /// everyone (0o666), as `File::create`. The permission bits are rustix's
@@ -134,20 +199,52 @@ mod imp {
         Mode::RWXU | Mode::RWXG | Mode::RWXO
     }
 
+    /// The flags of the open for `mode`. There is no `O_TRUNC`: a file is
+    /// emptied only after the hard link check (see [`open_at`]), so that a
+    /// refused file is not changed.
     fn write_flags(mode: WriteMode) -> OFlags {
         OFlags::WRONLY
             | OFlags::NOFOLLOW
             | OFlags::CLOEXEC
             | match mode {
-                WriteMode::CreateOrTruncate => OFlags::CREATE | OFlags::TRUNC,
+                WriteMode::CreateOrTruncate => OFlags::CREATE,
                 WriteMode::Append => OFlags::APPEND,
                 WriteMode::CreateOrAppend => OFlags::CREATE | OFlags::APPEND,
             }
     }
 
-    pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
-        let fd = openat(CWD, path, write_flags(mode), new_file_mode())?;
+    /// Why [`open_at`] failed: the open itself, or the file that it opened.
+    enum OpenError {
+        /// The open failed (for example, a symbolic link was refused).
+        Open(Errno),
+        /// The file has more than one hard link, or could not be checked or
+        /// emptied.
+        File(io::Error),
+    }
+
+    /// Open `name` in `dir` for writing as `mode` says. A symbolic link is
+    /// refused by the open, and a file with more than one hard link after it
+    /// (it is then not changed).
+    fn open_at(dir: BorrowedFd<'_>, name: &OsStr, mode: WriteMode) -> Result<File, OpenError> {
+        let fd = openat(dir, name, write_flags(mode), new_file_mode()).map_err(OpenError::Open)?;
+        let stat = fstat(&fd).map_err(|errno| OpenError::File(errno.into()))?;
+        // One link is the file's own path.
+        if stat.st_nlink > 1 {
+            return Err(OpenError::File(hard_link_error()));
+        }
+        if mode == WriteMode::CreateOrTruncate {
+            ftruncate(&fd, 0).map_err(|errno| OpenError::File(errno.into()))?;
+        }
         Ok(File::from(fd))
+    }
+
+    #[cfg(test)]
+    pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
+        match open_at(CWD, path.as_os_str(), mode) {
+            Ok(file) => Ok(file),
+            Err(OpenError::Open(errno)) => Err(errno.into()),
+            Err(OpenError::File(error)) => Err(error),
+        }
     }
 
     /// Whether `errno` is what opening a symbolic link with `O_NOFOLLOW`
@@ -157,6 +254,7 @@ mod imp {
         errno == Errno::LOOP || errno == Errno::MLINK || errno == Errno::NOTDIR
     }
 
+    #[cfg(test)]
     pub(super) fn refused_a_symlink(error: &io::Error, path: &Path) -> bool {
         // ELOOP also means too many links on the way to the file.
         let refused = [Errno::LOOP, Errno::MLINK]
@@ -240,14 +338,36 @@ mod imp {
                 });
             };
             let dir = self.descend(&parts)?;
-            openat(&dir, &name, write_flags(mode), new_file_mode())
-                .map(File::from)
-                .map_err(|errno| step_error(dir.as_fd(), &name, path, errno))
+            open_at(dir.as_fd(), &name, mode).map_err(|error| match error {
+                OpenError::Open(errno) => step_error(dir.as_fd(), &name, path, errno),
+                OpenError::File(source) => BelowError::Io { path, source },
+            })
         }
 
         pub(super) fn create_dir_all(&self, relative: &Path) -> Result<(), BelowError> {
             let parts = normal_parts(relative, &self.path)?;
             self.descend(&parts).map(drop)
+        }
+
+        pub(super) fn open_dir(&self, relative: &Path) -> Result<Self, BelowError> {
+            let parts = normal_parts(relative, &self.path)?;
+            let fd = self.descend(&parts)?;
+            Ok(Self {
+                fd,
+                path: self.path.join(relative),
+            })
+        }
+
+        pub(super) fn path(&self) -> &Path {
+            &self.path
+        }
+
+        pub(super) fn rename(&self, from: &OsStr, to: &OsStr) -> io::Result<()> {
+            Ok(renameat(&self.fd, from, &self.fd, to)?)
+        }
+
+        pub(super) fn remove_file(&self, name: &OsStr) -> io::Result<()> {
+            Ok(unlinkat(&self.fd, name, AtFlags::empty())?)
         }
     }
 
@@ -284,12 +404,15 @@ mod imp {
 
 #[cfg(not(unix))]
 mod imp {
+    use std::ffi::OsStr;
     use std::fs::File;
     use std::io;
     use std::path::{Path, PathBuf};
 
     use super::{normal_parts, BelowError, WriteMode};
 
+    /// Off Unix there is no hard link check: the standard library cannot
+    /// count the links of a file there.
     pub(super) fn open_for_writing(path: &Path, mode: WriteMode) -> io::Result<File> {
         if is_a_symlink(path) {
             return Err(io::Error::other("the path is a symbolic link"));
@@ -358,8 +481,40 @@ mod imp {
             let parts = normal_parts(relative, &self.path)?;
             self.descend(&parts).map(drop)
         }
+
+        pub(super) fn open_dir(&self, relative: &Path) -> Result<Self, BelowError> {
+            let parts = normal_parts(relative, &self.path)?;
+            Ok(Self {
+                path: self.descend(&parts)?,
+            })
+        }
+
+        pub(super) fn path(&self) -> &Path {
+            &self.path
+        }
+
+        /// The path of `name` in the directory, or an error if the directory
+        /// is now a symbolic link.
+        fn child(&self, name: &OsStr) -> io::Result<PathBuf> {
+            if is_a_symlink(&self.path) {
+                return Err(io::Error::other(format!(
+                    "{:?} is now a symbolic link",
+                    self.path
+                )));
+            }
+            Ok(self.path.join(name))
+        }
+
+        pub(super) fn rename(&self, from: &OsStr, to: &OsStr) -> io::Result<()> {
+            std::fs::rename(self.child(from)?, self.child(to)?)
+        }
+
+        pub(super) fn remove_file(&self, name: &OsStr) -> io::Result<()> {
+            std::fs::remove_file(self.child(name)?)
+        }
     }
 
+    #[cfg(test)]
     pub(super) fn refused_a_symlink(_error: &io::Error, path: &Path) -> bool {
         is_a_symlink(path)
     }
