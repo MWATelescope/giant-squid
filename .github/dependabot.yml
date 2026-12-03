@@ -8,3 +8,15 @@ updates:
       # quinn-proto is an optional transitive dependency of reqwest's http3 feature,
       # which is not enabled in this project. Not vulnerable.
       - dependency-name: "quinn-proto"
+
+  # The actions are pinned to commit SHAs, so only Dependabot moves them to new releases.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+
+  # The Python dev tools and the build backend (uv.lock, pyproject.toml).
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"

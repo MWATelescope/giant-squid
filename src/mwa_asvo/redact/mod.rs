@@ -149,7 +149,9 @@ pub(crate) fn redact_body(body: &str) -> String {
 fn redact_json_urls(value: &mut serde_json::Value) {
     match value {
         serde_json::Value::String(text) => {
-            if URL_PREFIXES.iter().any(|prefix| text.contains(prefix)) {
+            // The same test as `redact_urls_in_text`: a scheme in capitals
+            // is a URL too.
+            if next_url_start(text).is_some() {
                 *text = redact_urls_in_text(text);
             }
         }

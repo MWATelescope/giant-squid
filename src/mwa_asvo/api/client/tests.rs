@@ -2688,3 +2688,18 @@ fn submit_many_sends_preprocessing_bodies_and_checks_them() {
         results[0].1
     );
 }
+
+/// A token cookie is marked as sensitive, so that the HTTP stack does not
+/// show the token in a debug output.
+#[test]
+fn a_token_cookie_is_marked_as_sensitive() {
+    let cookie = super::token_cookie(super::COOKIE_ACCESS_TOKEN, "a-token-that-is-a-secret")
+        .expect("a valid token gives a valid header value");
+
+    assert!(cookie.is_sensitive());
+    assert_eq!(
+        cookie.to_str().expect("an ASCII header value"),
+        "mwa_access_token=a-token-that-is-a-secret"
+    );
+    assert!(!format!("{cookie:?}").contains("a-token-that-is-a-secret"));
+}
