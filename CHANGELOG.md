@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 3.0.1 - 2026-12-03
+
+### Security in 3.0.1
+
+* A download writes every file through the directory of the job, held open from the moment it is made. A symbolic
+  link that another user puts at the path of that directory later (in a shared download directory) is not followed.
+* A file in the download directory that has more than one hard link is not written to (on Unix): writing to it would
+  also change the file at its other paths. The download fails with an error that says so.
+* The resume file of a stream-untar download also records the inode and the status change time of each finished file
+  (on Unix). A file whose contents were changed and whose modification time was set back is no longer trusted. A
+  resume file from 3.0.0 is not used: the first rerun checks the files on disk instead.
+* A download URL whose file name is not safe (`.`, `..`, or on Windows a drive, an alternate data stream or a device
+  name such as `NUL`) is refused. On Windows, a tar entry with such a name is skipped.
+* A download reads no more than the size of the file that the MWA ASVO gives, and a byte range request no more than
+  the range, whatever the server sends.
+* When a stream-untar download does not match the MWA ASVO hash, a warning says that the files already unpacked are
+  not verified.
+* The log redaction finds a URL in a JSON body also when its scheme is in capitals (`HTTPS://`). The session cookies
+  are marked as sensitive.
+* `tools/scrub_recording.py` and the ignored test that recorded fixtures from a live MWA ASVO
+  (`record_login_and_get_jobs`) are removed. The committed fixture and its playback tests stay.
+* CI: the GitHub actions are pinned to commits, no checkout keeps the GitHub token, `docker.yml` passes expressions
+  to its scripts through `env`, and the publishing workflows use no uv cache. The crate is published to crates.io
+  with trusted publishing (OIDC), not a stored token. Dependabot also updates the actions and the Python lock file.
+* `pin-project-lite` 0.2.18, which was yanked, is updated to 0.2.19.
+
 ## 3.0.0 - 2026-12-02
 
 giant-squid 3.0.0 uses version 2 of the MWA ASVO API. Several defaults, option names and output formats changed:

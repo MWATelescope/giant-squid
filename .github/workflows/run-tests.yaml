@@ -16,8 +16,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
   # No MWA ASVO credentials here on purpose: every test runs against a local
-  # mock server (see docs/history/TESTING.md), and the one test that talks to a real
-  # server, record_login_and_get_jobs, is #[ignore]d and run by hand.
+  # mock server (see docs/history/TESTING.md).
 
 # Cancel the run in progress for this ref when a new push arrives.
 concurrency:
@@ -37,8 +36,9 @@ jobs:
             toolchain: "msrv"
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
+        persist-credentials: false
         fetch-depth: 0
 
     - name: Get MSRV
@@ -54,12 +54,20 @@ jobs:
     - name: Run tests
       run: cargo test --locked
 
+    # The library without the CLI (no default features), as a crate user without `bin` builds it. Its tests are only
+    # built here. Once is enough: the platforms are covered by the step above.
+    - name: Run the library tests without default features
+      if: matrix.os == 'ubuntu-latest' && matrix.toolchain == 'stable'
+      run: cargo test --locked --lib --no-default-features
+
   openapi-drift-check:
     name: openapi-drift-check (openapi.rs matches openapi-schema.json)
     runs-on: ubuntu-latest
     steps:
     - name: Checkout sources
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Install Rust
       uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1

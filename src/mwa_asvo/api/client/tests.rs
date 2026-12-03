@@ -6,12 +6,11 @@
 //!
 //! These cover the paths a recording cannot: authentication, token refresh,
 //! rejected tokens, and server error responses. They submit nothing to a
-//! real MWA ASVO and download nothing from Acacia. The playback tests at the
-//! end replay a recording captured from a live server, and the one recording
-//! test is `#[ignore]`d. See docs/history/TESTING.md.
+//! real MWA ASVO and download nothing from Acacia. The playback tests replay
+//! a recording that was captured from a live server. See
+//! docs/history/TESTING.md.
 
-// The tests that build a request body from a command line (and the
-// recording test, which reads its config as the CLI does) need the CLI, so
+// The tests that build a request body from a command line need the CLI, so
 // they compile only with the "bin" feature. The other tests in this file
 // also run without it.
 #[cfg(feature = "bin")]
@@ -23,10 +22,8 @@ use serde_json::json;
 use crate::cli::Args;
 use crate::mwa_asvo::api::job_params::{download_params, PreprocessJobParams};
 use crate::mwa_asvo::api::openapi::DeliveryDestination;
-#[cfg(feature = "bin")]
 use crate::mwa_asvo::api::openapi::JobsByUserRequest;
 use crate::mwa_asvo::api::openapi::{DownloadJobParams, ErrorCode, ErrorResponse};
-use crate::mwa_asvo::client_config_from_env;
 use crate::mwa_asvo::{
     JobState, JobsFilter, MwaAsvoApiError, MwaAsvoClient, MwaAsvoError, MwaAsvoJobId,
 };
@@ -1712,9 +1709,10 @@ fn a_voltage_body_sends_the_channels_and_no_channel_range() {
 // Playback of a recording captured from a live MWA ASVO
 // ---------------------------------------------------------------------------
 //
-// `tests/fixtures/login_and_get_jobs.yaml` was recorded against test-asvo by
-// `record_login_and_get_jobs` below and scrubbed by
-// `tools/scrub_recording.py`. Loading it into a mock server turns the
+// `tests/fixtures/login_and_get_jobs.yaml` was recorded against test-asvo
+// (MWA ASVO API v2), and its secrets were replaced with placeholders. The
+// recorder and the scrubber were removed after that: the fixture is not
+// recorded again. Loading it into a mock server turns the
 // recorded requests into matching criteria, so these tests assert the
 // client's behaviour against a real server response rather than one this
 // repo invented.
@@ -1805,82 +1803,6 @@ fn a_recorded_jobs_product_becomes_a_file_list() {
         file.url
     );
     assert!(file.path.is_none(), "an Acacia file has no filesystem path");
-}
-
-// ---------------------------------------------------------------------------
-// Recording fixtures from a live MWA ASVO
-// ---------------------------------------------------------------------------
-//
-// This is `#[ignore]`d: CI never runs it, and it is the only test in the
-// suite that talks to a real server. Run it by hand when the API changes:
-//
-// `MWA_ASVO_API_KEY` must already be set in the environment. Do not type it in the command: the shell history
-// would save it.
-//
-// ```text
-// HOME=$(mktemp -d) \
-// MWA_ASVO_RECORD_TARGET=https://test-asvo.mwatelescope.org \
-//   cargo test --lib record_login_and_get_jobs -- --ignored --nocapture
-// ```
-//
-// A throwaway `HOME` is deliberate: it forces a fresh login, so the login
-// exchange is captured too, and it leaves the real token cache (shared with
-// mwa-cli) untouched.
-//
-// The recording it writes contains real JWTs, your user ID, login name and
-// email. Scrub it before committing:
-//
-// ```text
-// python3 tools/scrub_recording.py <recorded file> tests/fixtures/<name>.yaml
-// ```
-//
-// Only read-only endpoints are recorded. Recording a submission would
-// create a real job on the target server, so that is deliberately not
-// automated here.
-
-#[cfg(feature = "bin")]
-const TARGET_ENV: &str = "MWA_ASVO_RECORD_TARGET";
-
-#[cfg(feature = "bin")]
-#[test]
-#[ignore = "talks to a live MWA ASVO; run by hand, see the module docs"]
-fn record_login_and_get_jobs() {
-    let target = std::env::var(TARGET_ENV)
-        .unwrap_or_else(|_| panic!("set {TARGET_ENV} to the server to record from"));
-
-    let server = MockServer::start();
-    server.forward_to(&target, |rule| {
-        rule.filter(|when| {
-            when.any_request();
-        });
-    });
-    let recording = server.record(|rule| {
-        rule.record_request_headers(vec!["Accept", "Content-Type"])
-            .filter(|when| {
-                when.any_request();
-            });
-    });
-
-    // Send giant-squid's own client through the recording server. The
-    // rest of the config (API key, HOME) comes from the environment, as it
-    // does for the CLI.
-    let mut config = client_config_from_env().expect("MWA_ASVO_API_KEY must be set");
-    config.host = server.base_url();
-
-    let client = MwaAsvoClient::new(config).expect("could not authenticate with the target server");
-    let jobs = client
-        .get_jobs(&JobsFilter {
-            days: Some(crate::test_config::nonzero(30)),
-            ..JobsFilter::default()
-        })
-        .expect("could not list jobs on the target server");
-    println!("recorded a login and a listing of {} jobs", jobs.0.len());
-
-    let path = recording.save("login_and_get_jobs").expect("save failed");
-    println!("raw recording: {}", path.display());
-    println!(
-        "scrub it before committing - see the section notes in src/mwa_asvo/api/client/tests.rs"
-    );
 }
 
 /// Since schema v1.11 a product file has a `format`, which is kept.
@@ -2687,4 +2609,48 @@ fn submit_many_sends_preprocessing_bodies_and_checks_them() {
         "{:?}",
         results[0].1
     );
+}
+
+/// A refresh token that cannot be sent in a cookie is an authentication
+/// error, before any request.
+#[test]
+fn a_refresh_token_that_is_not_a_valid_header_is_refused() {
+    let previous = crate::StoredTokens {
+        access_token: "access".to_string(),
+        refresh_token: "a\nb".to_string(),
+        access_expires_at: jiff::Timestamp::UNIX_EPOCH,
+        refresh_expires_at: jiff::Timestamp::UNIX_EPOCH,
+        user_id: 1,
+        user_login: "test".to_string(),
+        user_email: "test@example.org".to_string(),
+        host: "http://127.0.0.1:1".to_string(),
+        api_key_sha256: String::new(),
+    };
+
+    let err = MwaAsvoClient::refresh(
+        &reqwest::blocking::Client::new(),
+        "http://127.0.0.1:1",
+        &previous,
+    )
+    .expect_err("the token should be refused");
+
+    assert!(
+        err.to_string().contains("the refresh token is invalid"),
+        "{err}"
+    );
+}
+
+/// A token cookie is marked as sensitive, so that the HTTP stack does not
+/// show the token in a debug output.
+#[test]
+fn a_token_cookie_is_marked_as_sensitive() {
+    let cookie = super::token_cookie(super::COOKIE_ACCESS_TOKEN, "a-token-that-is-a-secret")
+        .expect("a valid token gives a valid header value");
+
+    assert!(cookie.is_sensitive());
+    assert_eq!(
+        cookie.to_str().expect("an ASCII header value"),
+        "mwa_access_token=a-token-that-is-a-secret"
+    );
+    assert!(!format!("{cookie:?}").contains("a-token-that-is-a-secret"));
 }

@@ -71,6 +71,11 @@ const AUTH_ERROR_CODES: [ErrorCode; 2] = [ErrorCode::AuthInvalidToken, ErrorCode
 const ENDPOINT_API_LOGIN: &str = "/api/v2/auth/api_login";
 const ENDPOINT_REFRESH: &str = "/api/v2/auth/refresh";
 const ENDPOINT_LIST_JOBS: &str = "/api/v2/jobs/list";
+
+/// The cookie that carries the access token on every API request.
+const COOKIE_ACCESS_TOKEN: &str = "mwa_access_token";
+/// The cookie that carries the refresh token on a refresh request.
+const COOKIE_REFRESH_TOKEN: &str = "mwa_refresh_token";
 // The job and submission endpoints are public, so that the CLI can name the
 // endpoint that a `--dry-run` submission or cancellation would go to,
 // without a copy of the path. `ENDPOINT_JOBS` is the schema's
@@ -201,6 +206,17 @@ enum BodyLogging {
     /// has the API key, and the login and refresh responses have the access
     /// and refresh tokens.
     Hidden,
+}
+
+/// The `Cookie` header value `<name>=<token>`, marked as sensitive, so that
+/// the HTTP stack does not show it in a debug output or a log.
+fn token_cookie(
+    name: &str,
+    token: &str,
+) -> Result<HeaderValue, reqwest::header::InvalidHeaderValue> {
+    let mut value = HeaderValue::from_str(&format!("{name}={token}"))?;
+    value.set_sensitive(true);
+    Ok(value)
 }
 
 /// The text that a trace log has in place of a body that is not logged.
@@ -394,7 +410,7 @@ impl MwaAsvoClient {
         let mut headers = HeaderMap::new();
         headers.insert(
             reqwest::header::COOKIE,
-            HeaderValue::from_str(&format!("mwa_access_token={access_token}")).map_err(|e| {
+            token_cookie(COOKIE_ACCESS_TOKEN, access_token).map_err(|e| {
                 MwaAsvoApiError::authentication_failed(format!(
                     "MWA ASVO returned an invalid access token: {e}"
                 ))
@@ -633,15 +649,14 @@ impl MwaAsvoClient {
         host: &str,
         previous: &StoredTokens,
     ) -> Result<StoredTokens, MwaAsvoApiError> {
-        let refresh_token = &previous.refresh_token;
+        let cookie = token_cookie(COOKIE_REFRESH_TOKEN, &previous.refresh_token).map_err(|e| {
+            MwaAsvoApiError::authentication_failed(format!("the refresh token is invalid: {e}"))
+        })?;
         let response = execute_logged(
             auth_client,
             auth_client
                 .post(format!("{host}{ENDPOINT_REFRESH}"))
-                .header(
-                    reqwest::header::COOKIE,
-                    format!("mwa_refresh_token={refresh_token}"),
-                ),
+                .header(reqwest::header::COOKIE, cookie),
             BodyLogging::Hidden,
         )?;
 

@@ -45,7 +45,7 @@ pub use many::{
     DownloadManyOptions, DownloadManyResult, DownloadTarget, DEFAULT_CONCURRENT_DOWNLOADS,
 };
 mod no_follow;
-use no_follow::{open_for_writing, refused_a_symlink, BelowError, DownloadRoot, WriteMode};
+use no_follow::{BelowError, DownloadRoot, WriteMode};
 
 /// The most bytes of an error reply of a file server that are read.
 const MAX_ERROR_BODY_BYTES: u64 = 64 * 1024;
@@ -220,8 +220,9 @@ const EARLIER_FILES_WINDOW: u64 = 64 * 1024;
 const SIDECAR_SUFFIX: &str = ".giant-squid-resume.json";
 
 /// The format version of the resume file. A file with another version is
-/// not used.
-const SIDECAR_VERSION: u32 = 1;
+/// not used. Version 2 added the inode and the status change time to the
+/// stamps (see [`FileStamp`]).
+const SIDECAR_VERSION: u32 = 2;
 
 /// The shortest time between two writes of the resume file while a download
 /// runs. A failed attempt always writes it.
@@ -369,20 +370,25 @@ fn download_job(
                     })
                     .filter(|name| !name.is_empty())
                     .ok_or_else(no_url)?;
+                check_file_name(job_id, &file_name)?;
 
                 // With `job_subdirectory`, the rest of the download is made
-                // as if `download_dir` were the directory of the job.
-                let job_dir;
+                // as if `download_dir` were the directory of the job. The
+                // directory is held open, and every file of the download is
+                // written through it (see `DownloadRoot`), so a symbolic link
+                // that is put at its path later is not followed.
+                let root;
                 let job_opts;
                 let opts = if opts.job_subdirectory {
-                    job_dir = make_job_directory(opts.download_dir, job_id)?;
+                    root = make_job_directory(opts.download_dir, job_id)?;
                     job_opts = DownloadOptions {
-                        download_dir: &job_dir,
+                        download_dir: root.path(),
                         job_subdirectory: false,
                         ..*opts
                     };
                     &job_opts
                 } else {
+                    root = open_download_root(opts.download_dir)?;
                     opts
                 };
                 let out_path = opts.download_dir.join(file_name);
@@ -437,6 +443,7 @@ fn download_job(
                         url,
                         f,
                         job,
+                        &root,
                         &out_path,
                         &log_prefix,
                         &attempt_opts,
@@ -585,6 +592,7 @@ fn try_download(
     url: &str,
     file_info: &JobFile,
     job: &MwaAsvoJob,
+    root: &DownloadRoot,
     out_path: &PathBuf,
     log_prefix: &str,
     opts: &DownloadOptions,
@@ -606,6 +614,7 @@ fn try_download(
             url,
             file_info,
             job_id,
+            root,
             out_path,
             log_prefix,
             opts,
@@ -615,6 +624,7 @@ fn try_download(
     }
 
     let (mut out_file, mut resume_from) = match prepare_output_file(
+        root,
         out_path,
         opts.no_resume && !retry_state.wrote_tar,
         file_info,
@@ -652,7 +662,7 @@ fn try_download(
     // Appending that to a partial file would silently corrupt it, so
     // start again from the beginning instead.
     if range_was_ignored(&http_response, resume_from, log_prefix) {
-        out_file = create_file(out_path)?;
+        out_file = create_file(root, out_path)?;
         resume_from = 0;
         report_started(
             opts,
@@ -667,8 +677,10 @@ fn try_download(
     // how the hash has to be checked (see below).
     let resumed = resume_from > 0;
     let stream_hasher = RefCell::new(Sha1::new());
+    // No more than the rest of the file is read, whatever the server sends.
     let mut reader = HashingReader {
-        inner: response_reader(http_response),
+        inner: response_reader(http_response)
+            .take(file_info.size_bytes().saturating_sub(resume_from)),
         hasher: &stream_hasher,
         position: resume_from,
     };
@@ -703,14 +715,73 @@ fn try_download(
 
 // --- stream-untar ----------------------------------------------------------
 
+/// The device names of Windows. A path with one of these names (also with an
+/// extension, for example `nul.tar`) opens the device, not a file.
+#[cfg(windows)]
+const WINDOWS_DEVICE_NAMES: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// Whether a file can be written safely at `part`, one normal part of a
+/// path. On Windows, a part with `:` writes an alternate data stream of
+/// another file, and a device name opens the device, so neither is safe.
+#[cfg(windows)]
+fn is_safe_part(part: &std::ffi::OsStr) -> bool {
+    let Some(part) = part.to_str() else {
+        return false;
+    };
+    let stem = part.split('.').next().unwrap_or_default().trim_end();
+    !part.contains(':')
+        && !WINDOWS_DEVICE_NAMES
+            .iter()
+            .any(|device| stem.eq_ignore_ascii_case(device))
+}
+
+/// Whether a file can be written safely at `part`, one normal part of a
+/// path. Off Windows, every normal part is.
+#[cfg(not(windows))]
+fn is_safe_part(_part: &std::ffi::OsStr) -> bool {
+    true
+}
+
+/// Whether `name`, the file name from a download URL, is one normal path
+/// part that is safe to write (see [`is_safe_part`]): not empty, `.`, `..`,
+/// a path with a separator, or (on Windows) a drive, a stream or a device.
+fn is_safe_file_name(name: &str) -> bool {
+    let mut components = Path::new(name).components();
+    match (components.next(), components.next()) {
+        (Some(Component::Normal(part)), None) => {
+            part == std::ffi::OsStr::new(name) && is_safe_part(part)
+        }
+        _ => false,
+    }
+}
+
+/// Refuse `file_name`, the file name from the download URL of the job
+/// `job_id`, if it is not safe (see [`is_safe_file_name`]).
+fn check_file_name(job_id: MwaAsvoJobId, file_name: &str) -> Result<(), MwaAsvoError> {
+    if is_safe_file_name(file_name) {
+        Ok(())
+    } else {
+        Err(MwaAsvoError::InvalidJob {
+            id: job_id,
+            problem: format!(
+                "its download URL ends in {file_name:?}, which is not a safe file name"
+            ),
+        })
+    }
+}
+
 /// Where a tar entry is unpacked.
 enum EntryTarget {
     /// A file, at this path.
     File(PathBuf),
     /// A directory, at this path.
     Dir(PathBuf),
-    /// Not unpacked: the entry's path is absolute, has a `..` part or names
-    /// no file, so it might not be written inside the download directory.
+    /// Not unpacked: the entry's path is absolute, has a `..` part, names
+    /// no file or has a part that is not safe (see [`is_safe_part`]), so it
+    /// might not be written inside the download directory.
     Skip,
     /// The entry's file, or a directory on the way to it, is a symbolic link
     /// that is already on disk (at this path). Writing through it would write
@@ -758,7 +829,8 @@ fn entry_target(unpack_path: &Path, entry_path: &Path) -> EntryTarget {
     let mut has_name = false;
     for component in entry_path.components() {
         match component {
-            Component::Normal(_) => has_name = true,
+            Component::Normal(part) if is_safe_part(part) => has_name = true,
+            Component::Normal(_) => return EntryTarget::Skip,
             Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                 return EntryTarget::Skip;
@@ -827,14 +899,16 @@ fn job_directory_name(job_id: MwaAsvoJobId) -> PathBuf {
 }
 
 /// Make the directory for the files of the job `job_id` in `download_dir`
-/// (`download_dir/<job_id>`), if it is not there, and give its path. A
-/// symbolic link at its path is refused, as one inside a download is.
-fn make_job_directory(download_dir: &Path, job_id: MwaAsvoJobId) -> Result<PathBuf, MwaAsvoError> {
-    let relative = job_directory_name(job_id);
+/// (`download_dir/<job_id>`), if it is not there, and give it, held open. A
+/// symbolic link at its path is refused, as one inside a download is, also
+/// one that is put there later (see [`DownloadRoot::open_dir`]).
+fn make_job_directory(
+    download_dir: &Path,
+    job_id: MwaAsvoJobId,
+) -> Result<DownloadRoot, MwaAsvoError> {
     open_download_root(download_dir)?
-        .create_dir_all(&relative)
-        .map_err(below_error)?;
-    Ok(download_dir.join(relative))
+        .open_dir(&job_directory_name(job_id))
+        .map_err(below_error)
 }
 
 /// Open the download directory, for making the files and directories of a tar
@@ -900,8 +974,14 @@ struct DoneList {
 }
 
 /// A finished file, as the resume file records it: if the file still has
-/// this size and modification time, a rerun trusts that its bytes are the
-/// ones that the saved hash state covers.
+/// this stamp, a rerun trusts that its bytes are the ones that the saved hash
+/// state covers.
+///
+/// A user can set the modification time of a file back after a change, but
+/// not its status change time (ctime): any write or `utimensat` call sets
+/// that to the present. The inode tells a file that was replaced. Off Unix,
+/// the standard library gives neither, so they are 0 and only the size and
+/// the modification time count.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct FileStamp {
     /// The tar entry path, relative to the download directory.
@@ -911,6 +991,24 @@ struct FileStamp {
     /// epoch.
     mtime_secs: u64,
     mtime_nanos: u32,
+    /// The inode number.
+    inode: u64,
+    /// The status change time: seconds and nanoseconds after the Unix epoch.
+    ctime_secs: i64,
+    ctime_nanos: i64,
+}
+
+/// The inode and the status change time of a file (see [`FileStamp`]).
+#[cfg(unix)]
+fn inode_and_ctime(metadata: &std::fs::Metadata) -> (u64, i64, i64) {
+    use std::os::unix::fs::MetadataExt;
+    (metadata.ino(), metadata.ctime(), metadata.ctime_nsec())
+}
+
+/// Off Unix there is neither (see [`FileStamp`]).
+#[cfg(not(unix))]
+fn inode_and_ctime(_metadata: &std::fs::Metadata) -> (u64, i64, i64) {
+    (0, 0, 0)
 }
 
 /// Where one stream-untar attempt starts.
@@ -969,18 +1067,19 @@ fn try_download_untar(
     url: &str,
     file_info: &JobFile,
     job_id: MwaAsvoJobId,
+    root: &DownloadRoot,
     out_path: &Path,
     log_prefix: &str,
     opts: &DownloadOptions,
     mwa_asvo_hash: &str,
     checkpoint: &mut Option<UntarCheckpoint>,
 ) -> Result<u64, MwaAsvoError> {
-    let unpack_path = opts.download_dir;
+    let unpack_path = root.path();
 
     let mut resume = match checkpoint.as_ref() {
         // A resumed download always checks the hash (see below), so the
         // bytes already on disk are read back into the hasher.
-        Some(cp) => resume_point(cp, log_prefix)?,
+        Some(cp) => resume_point(cp, root, log_prefix)?,
         None => ResumePoint::from_start(),
     };
 
@@ -1016,19 +1115,22 @@ fn try_download_untar(
     // The bytes that this attempt fetches, for the log of the download.
     let fetched = Cell::new(0);
     let sidecar = SidecarWriter::new(
-        unpack_path,
+        root,
         out_path,
         mwa_asvo_hash,
         file_info.size_bytes(),
         log_prefix,
     );
     let hasher = match untar_stream_with_sidecar(
+        // No more than the rest of the archive is read, whatever the server
+        // sends: the tar entries cannot write more than that to disk.
         CountingReader {
-            inner: response_reader(response),
+            inner: response_reader(response)
+                .take(file_info.size_bytes().saturating_sub(resume.start)),
             count: &fetched,
         },
         resume,
-        unpack_path,
+        root,
         log_prefix,
         opts,
         checkpoint,
@@ -1050,6 +1152,11 @@ fn try_download_untar(
         info!("{log_prefix} Checking downloaded file hash against provided MWA ASVO hash for {out_path:?}...");
         debug!("{log_prefix} MWA ASVO hash: {mwa_asvo_hash}");
         if let Err(e) = check_sha1_hash(hasher, mwa_asvo_hash, job_id, out_path) {
+            // The files were written before the hash was known.
+            warn!(
+                "{log_prefix} The archive does not match the MWA ASVO hash. The files that were unpacked into \
+                 {unpack_display} are not verified: do not use them unless a later download succeeds."
+            );
             // The bytes behind the checkpoint are now suspect, so the retry
             // must fetch the whole archive again.
             *checkpoint = None;
@@ -1064,8 +1171,8 @@ fn try_download_untar(
     Ok(fetched.get())
 }
 
-/// Unpack the archive bytes from `source` into `unpack_path`, and return
-/// the SHA1 of the whole archive.
+/// Unpack the archive bytes from `source` into the directory `root`, and
+/// return the SHA1 of the whole archive.
 ///
 /// `source` gives the archive from `resume.start` on. If `resume` is inside
 /// a member, the rest of that member is written first. `checkpoint` is set
@@ -1075,14 +1182,14 @@ fn try_download_untar(
 fn untar_stream_with_sidecar(
     source: impl Read,
     resume: ResumePoint,
-    unpack_path: &Path,
+    root: &DownloadRoot,
     log_prefix: &str,
     opts: &DownloadOptions,
     checkpoint: &mut Option<UntarCheckpoint>,
     sidecar: Option<&SidecarWriter>,
 ) -> Result<Sha1, MwaAsvoError> {
     let buffer_size = opts.buffer_size;
-    let root = open_download_root(unpack_path)?;
+    let unpack_path = root.path();
     // Stamps after the resume point belong to an attempt that failed later
     // in the archive: this attempt stamps those files again.
     let done = Rc::clone(&resume.done);
@@ -1214,7 +1321,13 @@ fn untar_stream_with_sidecar(
 /// still covers the whole archive. A file that is
 /// larger than its member cannot be this download's own, so the attempt
 /// then starts again from the beginning of the archive.
-fn resume_point(cp: &UntarCheckpoint, log_prefix: &str) -> Result<ResumePoint, MwaAsvoError> {
+/// `root` is the directory `cp.unpack_path`, held open: the member's file is
+/// opened through it.
+fn resume_point(
+    cp: &UntarCheckpoint,
+    root: &DownloadRoot,
+    log_prefix: &str,
+) -> Result<ResumePoint, MwaAsvoError> {
     let mut hasher = cp.hasher.clone();
     let (on_disk, file) = match &cp.out_path {
         None => (0, None),
@@ -1249,7 +1362,7 @@ fn resume_point(cp: &UntarCheckpoint, log_prefix: &str) -> Result<ResumePoint, M
                 hash_file_prefix(path, on_disk, &mut hasher)?;
             }
             // A resume file can name a member whose file was not created yet.
-            let file = open_download_root(unpack_path)?
+            let file = root
                 .open_file(relative, WriteMode::CreateOrAppend)
                 .map_err(below_error)?;
             (on_disk, Some(file))
@@ -1566,18 +1679,26 @@ impl SpliceReader<'_> {
                 "the server does not answer byte range requests",
             ));
         }
-        let bytes = response
-            .bytes()
+        // One byte more than the range is read, to tell a longer answer, so
+        // that a server cannot make the client hold more than the range.
+        let wanted = end - self.position;
+        let mut bytes = Vec::new();
+        response
+            .take(wanted + 1)
+            .read_to_end(&mut bytes)
             .map_err(|e| io::Error::other(e.to_string()))?;
-        if bytes.len() as u64 != end - self.position {
-            let wanted = end - self.position;
-            let got = bytes.len();
+        if bytes.len() as u64 != wanted {
+            let got = if bytes.len() as u64 > wanted {
+                format!("more than {wanted}")
+            } else {
+                bytes.len().to_string()
+            };
             return Err(io::Error::other(format!(
                 "asked for {wanted} bytes from byte {from}, but the server sent {got}"
             )));
         }
         self.window_start = self.position;
-        self.window = bytes.to_vec();
+        self.window = bytes;
         Ok(())
     }
 }
@@ -1610,12 +1731,21 @@ impl Read for SpliceReader<'_> {
 /// The resume file of a stream-untar download: `.<tar file name>` plus
 /// [`SIDECAR_SUFFIX`], in the download directory.
 fn sidecar_path(unpack_path: &Path, out_path: &Path) -> PathBuf {
+    unpack_path.join(sidecar_name(out_path))
+}
+
+/// The name of the resume file of `out_path` (see [`sidecar_path`]).
+fn sidecar_name(out_path: &Path) -> PathBuf {
     let tar_name = out_path
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    unpack_path.join(format!(".{tar_name}{SIDECAR_SUFFIX}"))
+    PathBuf::from(format!(".{tar_name}{SIDECAR_SUFFIX}"))
 }
+
+/// The end of the name of the temporary file that a resume file is written
+/// to before it is renamed (see [`SidecarWriter::write_atomically`]).
+const SIDECAR_TMP_SUFFIX: &str = ".tmp";
 
 /// Stamp a file that is now finished, and add it to `done`. A file that
 /// cannot be stamped marks `done` as untracked (see [`DoneList::untracked`]).
@@ -1642,11 +1772,15 @@ fn file_stamp(unpack_path: &Path, out_full: &Path) -> Option<FileStamp> {
         .ok()?
         .duration_since(SystemTime::UNIX_EPOCH)
         .ok()?;
+    let (inode, ctime_secs, ctime_nanos) = inode_and_ctime(&metadata);
     Some(FileStamp {
         path,
         size: metadata.len(),
         mtime_secs: mtime.as_secs(),
         mtime_nanos: mtime.subsec_nanos(),
+        inode,
+        ctime_secs,
+        ctime_nanos,
     })
 }
 
@@ -1675,9 +1809,15 @@ struct Sidecar {
 /// again.
 ///
 /// A later run trusts the saved hash state if every finished file still
-/// has its stamped size and modification time (see
+/// has its stamp (see [`FileStamp`] and
 /// [`checkpoint_from_sidecar`]). The final hash check still runs.
 struct SidecarWriter<'a> {
+    /// The directory of the download, held open: the resume file is written
+    /// through it.
+    root: &'a DownloadRoot,
+    /// The name of the resume file in `root`.
+    name: PathBuf,
+    /// The path of the resume file, for the log.
     path: PathBuf,
     unpack_path: &'a Path,
     archive_sha1: &'a str,
@@ -1688,13 +1828,16 @@ struct SidecarWriter<'a> {
 
 impl<'a> SidecarWriter<'a> {
     fn new(
-        unpack_path: &'a Path,
+        root: &'a DownloadRoot,
         out_path: &Path,
         archive_sha1: &'a str,
         archive_size: u64,
         log_prefix: &'a str,
     ) -> Self {
+        let unpack_path = root.path();
         Self {
+            root,
+            name: sidecar_name(out_path),
             path: sidecar_path(unpack_path, out_path),
             unpack_path,
             archive_sha1,
@@ -1760,14 +1903,22 @@ impl<'a> SidecarWriter<'a> {
     /// Write to a temporary file, then rename it, so that a reader never
     /// sees a half-written resume file.
     fn write_atomically(&self, sidecar: &Sidecar) -> io::Result<()> {
-        let mut tmp_name = self.path.clone().into_os_string();
-        tmp_name.push(".tmp");
-        let tmp_path = PathBuf::from(tmp_name);
+        let mut tmp_name = self.name.clone().into_os_string();
+        tmp_name.push(SIDECAR_TMP_SUFFIX);
+        let tmp_name = PathBuf::from(tmp_name);
         // A link at the temporary path is refused, not written through.
-        let mut tmp_file = open_for_writing(&tmp_path, WriteMode::CreateOrTruncate)?;
+        let mut tmp_file = self
+            .root
+            .open_file(&tmp_name, WriteMode::CreateOrTruncate)
+            .map_err(|error| match error {
+                BelowError::Symlink(path) => {
+                    io::Error::other(format!("{path:?} is a symbolic link"))
+                }
+                BelowError::Io { source, .. } => source,
+            })?;
         tmp_file.write_all(&serde_json::to_vec(sidecar)?)?;
         drop(tmp_file);
-        std::fs::rename(&tmp_path, &self.path)
+        self.root.rename(&tmp_name, &self.name)
     }
 
     /// Delete the resume file: the download finished, or its bytes are
@@ -1775,7 +1926,7 @@ impl<'a> SidecarWriter<'a> {
     fn remove(&self) {
         let log_prefix = &self.log_prefix;
         let path = &self.path;
-        match std::fs::remove_file(path) {
+        match self.root.remove_file(&self.name) {
             Ok(()) => {}
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Err(e) => warn!("{log_prefix} Could not delete the resume file {path:?}: {e}"),
@@ -1787,8 +1938,8 @@ impl<'a> SidecarWriter<'a> {
 /// checkpoint, or `None` if there is no usable resume file.
 ///
 /// A resume file is used only if it is for this archive (same SHA1 and
-/// size), and every file it stamped still has its size and modification
-/// time. The files are not read again: their bytes are in the saved hash
+/// size), and every file it stamped still has its stamp ([`FileStamp`]).
+/// The files are not read again: their bytes are in the saved hash
 /// state. The hash is still checked at the end, as for every resumed
 /// download (see [`try_download_untar`]). Without a usable resume file, the download
 /// looks for files on disk instead (see [`untar_checkpoint_from_disk`]).
@@ -2387,14 +2538,14 @@ fn copy_symlink(from: &Path, to: &Path) -> io::Result<()> {
     fs::copy(from, to).map(|_| ())
 }
 
-/// Create a file. A failure is only returned, with the path: the caller
-/// reports it.
+/// Create the file at `path`, in the directory `root`. A failure is only
+/// returned, with the path: the caller reports it.
 ///
 /// A symbolic link at `path` is refused when the file is opened, so that it
 /// cannot be put there between a check and the open
 /// ([`MwaAsvoError::SymlinkInDownloadDir`]).
-fn create_file(path: &Path) -> Result<File, MwaAsvoError> {
-    open_output_file(path, WriteMode::CreateOrTruncate, |source| {
+fn create_file(root: &DownloadRoot, path: &Path) -> Result<File, MwaAsvoError> {
+    open_output_file(root, path, WriteMode::CreateOrTruncate, |source| {
         MwaAsvoError::CannotCreate {
             path: path.to_path_buf(),
             source,
@@ -2402,23 +2553,32 @@ fn create_file(path: &Path) -> Result<File, MwaAsvoError> {
     })
 }
 
-/// Open the file at `path` for writing, as `mode` says. A symbolic link at
-/// `path` is refused when the file is opened
+/// Open the file at `path`, directly in the directory `root`, for writing, as
+/// `mode` says. The file is opened through `root` (see [`DownloadRoot`]), and a
+/// symbolic link at `path` is refused when it is opened
 /// ([`MwaAsvoError::SymlinkInDownloadDir`]). `other_error` makes the error
 /// of any other failure.
 fn open_output_file(
+    root: &DownloadRoot,
     path: &Path,
     mode: WriteMode,
     other_error: impl FnOnce(io::Error) -> MwaAsvoError,
 ) -> Result<File, MwaAsvoError> {
-    open_for_writing(path, mode).map_err(|source| {
-        if refused_a_symlink(&source, path) {
-            MwaAsvoError::SymlinkInDownloadDir {
-                path: path.to_path_buf(),
-            }
-        } else {
-            other_error(source)
-        }
+    // The tar file is directly in the download directory: no directory is
+    // made on the way to it.
+    let relative = path
+        .strip_prefix(root.path())
+        .ok()
+        .filter(|relative| relative.components().count() == 1);
+    let Some(relative) = relative else {
+        return Err(other_error(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the path is not a file in the download directory",
+        )));
+    };
+    root.open_file(relative, mode).map_err(|error| match error {
+        BelowError::Symlink(path) => MwaAsvoError::SymlinkInDownloadDir { path },
+        BelowError::Io { source, .. } => other_error(source),
     })
 }
 
@@ -2444,6 +2604,7 @@ enum OutputTarget {
 /// A file that is larger than the download cannot be part of it, so it is
 /// downloaded again too.
 fn prepare_output_file(
+    root: &DownloadRoot,
     out_path: &PathBuf,
     no_resume: bool,
     file_info: &JobFile,
@@ -2453,7 +2614,7 @@ fn prepare_output_file(
 ) -> Result<OutputTarget, MwaAsvoError> {
     let start_again = || -> Result<OutputTarget, MwaAsvoError> {
         Ok(OutputTarget::Download {
-            file: create_file(out_path)?,
+            file: create_file(root, out_path)?,
             offset: 0,
         })
     };
@@ -2506,7 +2667,7 @@ fn prepare_output_file(
 
     // A partial file, and resuming is allowed: append to what's there.
     Ok(OutputTarget::Download {
-        file: open_output_file(out_path, WriteMode::Append, MwaAsvoError::IO)?,
+        file: open_output_file(root, out_path, WriteMode::Append, MwaAsvoError::IO)?,
         offset: file_size_bytes,
     })
 }
