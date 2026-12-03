@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to its scripts through `env`, and the publishing workflows use no uv cache. The crate is published to crates.io
   with trusted publishing (OIDC), not a stored token. Dependabot also updates the actions and the Python lock file.
 * `pin-project-lite` 0.2.18, which was yanked, is updated to 0.2.19.
+* CI and dev tools: the actions setup-uv, codecov, install-action, Docker login and build-push, and ty are updated.
 
 ## 3.0.0 - 2026-12-02
 
