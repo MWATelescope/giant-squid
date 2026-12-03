@@ -2393,7 +2393,10 @@ mod unsafe_paths {
 
     use super::{options, ready_job_serving, sha1_hex, DOWNLOAD_PATH};
     use crate::mwa_asvo::download::{untar_stream_with_sidecar, ResumePoint, EARLIER_FILES_WINDOW};
-    use crate::mwa_asvo::{MwaAsvoClient, MwaAsvoError};
+    use crate::mwa_asvo::MwaAsvoClient;
+    // Only the Unix tests (links) check an error.
+    #[cfg(unix)]
+    use crate::mwa_asvo::MwaAsvoError;
     use crate::test_common::*;
     use crate::test_config::client_config;
 
