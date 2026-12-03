@@ -24,8 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not verified.
 * The log redaction finds a URL in a JSON body also when its scheme is in capitals (`HTTPS://`). The session cookies
   are marked as sensitive.
-* `tools/scrub_recording.py` removes the credentials of signed URLs from a recording, and does not print a secret
-  that it finds.
+* `tools/scrub_recording.py` and the ignored test that recorded fixtures from a live MWA ASVO
+  (`record_login_and_get_jobs`) are removed. The committed fixture and its playback tests stay.
 * CI: the GitHub actions are pinned to commits, no checkout keeps the GitHub token, `docker.yml` passes expressions
   to its scripts through `env`, and the publishing workflows use no uv cache. The crate is published to crates.io
   with trusted publishing (OIDC), not a stored token. Dependabot also updates the actions and the Python lock file.
