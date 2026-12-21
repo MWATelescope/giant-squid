@@ -39,7 +39,7 @@ jobs:
       
       # A prebuilt binary: `cargo install cargo-llvm-cov` compiled it from source on every run.
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-llvm-cov
 
